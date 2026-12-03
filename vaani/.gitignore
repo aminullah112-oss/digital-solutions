@@ -10,3 +10,4 @@ supabase/.temp/
 supabase/.branches/
 *.log
 .DS_Store
+tests/e2e/.fixture.json

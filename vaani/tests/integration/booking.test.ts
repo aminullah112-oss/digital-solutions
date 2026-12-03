@@ -271,6 +271,31 @@ describe("notifications outbox", () => {
     await as(service, "select public.complete_notification($1, false, null, 'timeout')", [id]);
     expect((await root("select status from public.notifications where id = $1", [id])).rows[0].status).toBe("FAILED");
   });
+
+  it("front desk can re-queue a FAILED notification; stylists cannot; non-failed is refused", async () => {
+    const r = await submitBooking(s, { startsAt: await localInstant(22, "10:00"), phone: "+919800000022", channel: "WHATSAPP" });
+    await as(user(s.receptionist.id), "select public.reject_request($1, 'x')", [r.request_id]);
+    const id = (await root("select id from public.notifications where request_id = $1 and event = 'REJECTED'", [r.request_id])).rows[0].id;
+    await expect(as(user(s.receptionist.id), "select public.retry_notification($1)", [id])).rejects.toThrow(/NOT_FAILED/);
+    await root("update public.notifications set status = 'FAILED', attempts = 5, last_error = 'boom' where id = $1", [id]);
+    await expect(as(user(s.stylistUser.id), "select public.retry_notification($1)", [id])).rejects.toThrow(/FORBIDDEN/);
+    await as(user(s.receptionist.id), "select public.retry_notification($1)", [id]);
+    const n = (await root("select status, attempts from public.notifications where id = $1", [id])).rows[0];
+    expect(n).toEqual({ status: "PENDING", attempts: 0 });
+    const audit = await root("select 1 from public.audit_logs where entity_id = $1 and action = 'notification.retry'", [id]);
+    expect(audit.rowCount).toBe(1);
+  });
+
+  it("marks dashboard alerts read only for the caller's salon", async () => {
+    const other = await createSalon("other-read-salon");
+    await submitBooking(s, { startsAt: await localInstant(19, "10:00"), phone: "+919800000017", channel: "WHATSAPP" });
+    await submitBooking(other, { startsAt: await localInstant(19, "10:00"), phone: "+919800000018", channel: "WHATSAPP" });
+    const n = (await as(user(s.receptionist.id), "select public.mark_dashboard_notifications_read($1) n", [s.salonId])).rows[0].n;
+    expect(n).toBeGreaterThan(0);
+    const unreadOther = await root("select count(*)::int c from public.notifications where salon_id = $1 and channel = 'DASHBOARD' and read_at is null", [other.salonId]);
+    expect(unreadOther.rows[0].c).toBeGreaterThan(0);
+    await expect(as(user(s.receptionist.id), "select public.mark_dashboard_notifications_read($1)", [other.salonId])).rejects.toThrow(/FORBIDDEN/);
+  });
 });
 
 describe("analytics and privacy", () => {
@@ -292,11 +317,29 @@ describe("analytics and privacy", () => {
     const exp = await as(user(s.owner.id), "select public.export_customer_data($1) e", [cid]);
     expect(exp.rows[0].e.customer.phone_e164).toBe("+919800000016");
     await expect(as(user(s.receptionist.id), "select public.erase_customer($1)", [cid])).rejects.toThrow(/FORBIDDEN/);
-    await as(user(s.owner.id), "select public.erase_customer($1)", [cid]);
+    const conv = (await root(`insert into public.conversations (salon_id, customer_id, channel, wa_id) values ($1, $2, 'WHATSAPP', '919800000016') returning id`, [s.salonId, cid])).rows[0].id;
+    const path = `${s.salonId}/${conv}/note.ogg`;
+    await root(`insert into public.conversation_messages (salon_id, conversation_id, direction, sender, content, modality, media_path)
+      values ($1, $2, 'IN', 'CUSTOMER', 'naalai haircut', 'VOICE', $3)`, [s.salonId, conv, path]);
+    const erased = await as(user(s.owner.id), "select public.erase_customer($1) paths", [cid]);
+    expect(erased.rows[0].paths).toEqual([path]); // the dashboard deletes these files from Storage
+    const msg = (await root("select content, media_path from public.conversation_messages where conversation_id = $1", [conv])).rows[0];
+    expect(msg).toEqual({ content: "[erased]", media_path: null });
     const c = (await root("select full_name, phone_e164, deleted_at from public.customers where id = $1", [cid])).rows[0];
     expect(c.full_name).toBeNull();
     expect(c.phone_e164).toBeNull();
     expect(c.deleted_at).not.toBeNull();
     expect((await root("select count(*)::int n from public.appointments where id = $1", [r.appointment_id])).rows[0].n).toBe(1);
+  });
+});
+
+describe("approval screen availability check", () => {
+  it("reports the requested time as available despite the request's own hold", async () => {
+    const f = await createSalon("avail-check", 1);
+    const r = await submitBooking(f, { startsAt: await localInstant(3, "11:00") });
+    const { rows } = await as(user(f.receptionist.id), "select public.check_request_availability($1) c", [r.request_id]);
+    expect(rows[0].c.available).toBe(true);
+    expect(rows[0].c.suggested_staff_id).toBe(f.staffIds[0]);
+    await expect(as(user(f.stylistUser.id), "select public.check_request_availability($1)", [r.request_id])).rejects.toThrow(/FORBIDDEN/);
   });
 });

@@ -77,3 +77,12 @@ describe("notification copy", () => {
     expect(formatNotification("REJECTED", "en", { ...p, reason: "Fully booked" })).toContain("Fully booked");
   });
 });
+
+describe("webhook signature fails closed", () => {
+  it("rejects every request when the app secret is not configured", async () => {
+    const body = '{"object":"whatsapp_business_account"}';
+    // An attacker can't know the secret; any well-formed signature must still be refused.
+    const forged = "sha256=" + (await hmacSha256Hex("guess", body));
+    expect(await verifySignature("", body, forged)).toBe(false);
+  });
+});

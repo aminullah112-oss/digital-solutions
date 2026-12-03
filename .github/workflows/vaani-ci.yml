@@ -1,0 +1,103 @@
+name: vaani-ci
+
+on:
+  push:
+    paths: ["vaani/**", ".github/workflows/vaani-ci.yml"]
+  pull_request:
+    paths: ["vaani/**", ".github/workflows/vaani-ci.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vaani-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: vaani
+
+jobs:
+  checks:
+    name: Typecheck, unit, database and build
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/vaani_test
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: vaani/package-lock.json
+      - run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - run: npm ci
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run test:db
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - run: deno check --config supabase/functions/deno.json supabase/functions/*/index.ts
+      - run: npm run build
+        env:
+          VITE_SUPABASE_URL: https://example.supabase.co
+          VITE_SUPABASE_ANON_KEY: ci-build-placeholder
+
+  e2e:
+    name: End-to-end (local Supabase stack)
+    needs: checks
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: vaani/package-lock.json
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - run: npm ci
+      - name: Start Supabase (applies migrations)
+        run: supabase start -x studio,imgproxy,logflare,vector,supavisor
+      - name: Export local keys
+        run: |
+          supabase status -o env > /tmp/sb.env
+          source /tmp/sb.env
+          {
+            echo "E2E_SUPABASE_URL=$API_URL"
+            echo "E2E_ANON_KEY=$ANON_KEY"
+            echo "E2E_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY"
+            echo "E2E_DB_URL=$DB_URL"
+            echo "VITE_SUPABASE_URL=$API_URL"
+            echo "VITE_SUPABASE_ANON_KEY=$ANON_KEY"
+          } >> "$GITHUB_ENV"
+      - name: Serve Edge Functions (deterministic rule extractor, no external APIs)
+        run: |
+          printf 'AI_EXTRACTOR=rules\nALLOWED_ORIGINS=http://localhost:4173\nPUBLIC_APP_URL=http://localhost:4173\nDISPATCH_SECRET=ci-dispatch-secret\n' > /tmp/functions.env
+          nohup supabase functions serve --env-file /tmp/functions.env > /tmp/functions.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -s -o /dev/null -w '%{http_code}' -X OPTIONS -H 'Origin: http://localhost:4173' "$E2E_SUPABASE_URL/functions/v1/assistant" | grep -q 200 && break
+            sleep 2
+          done
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - if: failure()
+        run: cat /tmp/functions.log
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: vaani/playwright-report

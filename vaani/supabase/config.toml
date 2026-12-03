@@ -1,0 +1,40 @@
+# Supabase CLI configuration (local dev + deploy settings).
+project_id = "vaani"
+
+[api]
+port = 54321
+schemas = ["public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+major_version = 17
+
+[realtime]
+enabled = true
+
+[storage]
+enabled = true
+
+[auth]
+enabled = true
+site_url = "http://localhost:5173"
+additional_redirect_urls = ["http://localhost:5173/auth/reset", "http://localhost:4173/auth/reset"]
+jwt_expiry = 3600
+enable_refresh_token_rotation = true
+enable_signup = true
+
+[auth.email]
+enable_signup = true
+enable_confirmations = true
+secure_password_change = true
+
+[functions.assistant]
+verify_jwt = false # public website visitors; authenticated by per-conversation session token
+
+[functions.whatsapp-webhook]
+verify_jwt = false # Meta signs requests with X-Hub-Signature-256
+
+[functions.notifications-dispatch]
+verify_jwt = false # accepts DISPATCH_SECRET (cron) or a staff JWT, checked in code

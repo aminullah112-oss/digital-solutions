@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "./http.ts";
 /** Meta WhatsApp Cloud API helpers (runtime-agnostic: WebCrypto + fetch). */
 
 export async function hmacSha256Hex(secret: string, body: Uint8Array | string): Promise<string> {
@@ -8,12 +9,6 @@ export async function hmacSha256Hex(secret: string, body: Uint8Array | string): 
   return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-function timingSafeEqual(a: string, b: string) {
-  if (a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
-}
 
 /** Validates X-Hub-Signature-256 against the raw request body. */
 export async function verifySignature(appSecret: string, rawBody: Uint8Array | string, header: string | null): Promise<boolean> {

@@ -1,0 +1,75 @@
+@import "tailwindcss";
+
+/* Design tokens. Dark plum is the default; .theme-light switches to the warm light theme. */
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Tamil", "Latha", sans-serif;
+  --font-display: "Fraunces", "Iowan Old Style", "Palatino Linotype", Georgia, "Noto Serif Tamil", serif;
+
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-border: var(--border);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-fg: var(--accent-fg);
+  --color-champagne: var(--champagne);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --color-ring: var(--ring);
+
+  --radius-card: 1rem;
+}
+
+:root {
+  --bg: #17101a;
+  --surface: #211726;
+  --surface-2: #2b1f31;
+  --border: #3b2d42;
+  --fg: #f4eef6;
+  --muted: #b4a6ba;
+  --accent: #c9b6f2;        /* soft lavender */
+  --accent-fg: #1d1324;
+  --champagne: #e8d3a9;
+  --success: #7fd1a5;
+  --warning: #f0c674;
+  --danger: #f28b8b;
+  --ring: #c9b6f2;
+  color-scheme: dark;
+}
+
+.theme-light {
+  --bg: #faf6f1;
+  --surface: #ffffff;
+  --surface-2: #f3ece4;
+  --border: #e5dbd0;
+  --fg: #2a1c2e;
+  --muted: #6e6072;
+  --accent: #6d4fa8;
+  --accent-fg: #ffffff;
+  --champagne: #9b7a3d;
+  --success: #227a4d;
+  --warning: #8a5a00;
+  --danger: #b3261e;
+  --ring: #6d4fa8;
+  color-scheme: light;
+}
+
+html, body, #root { height: 100%; }
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+:lang(ta) { line-height: 1.7; }
+
+@keyframes vaani-pulse { 0%, 100% { transform: scale(1); opacity: .6 } 50% { transform: scale(1.35); opacity: 0 } }
+.animate-ring { animation: vaani-pulse 1.6s ease-out infinite; }
+@keyframes vaani-bar { 0%, 100% { height: 20% } 50% { height: 100% } }
+.speaking-bar { animation: vaani-bar 0.9s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-ring, .speaking-bar { animation: none; }
+}
