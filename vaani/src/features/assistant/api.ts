@@ -29,12 +29,14 @@ export async function getPublicSalon(slug: string): Promise<PublicSalon | null> 
   return (data as PublicSalon) ?? null;
 }
 
+export type RequestStatus = "PENDING_APPROVAL" | "APPROVED" | "REJECTED" | "NEEDS_INFO" | "ALTERNATIVE_SUGGESTED" | "EXPIRED" | "WITHDRAWN";
+
 export interface TurnResponse { reply: string; language: Lang; mode: "AI" | "HUMAN"; actions: string[] }
 export const startConversation = (salon_slug: string, language: Lang) =>
   call<{ token: string; conversation_id: string; welcome: string; language: Lang; voice_available: boolean }>("start", { json: { salon_slug, language } });
 export const sendMessage = (token: string, text: string, language: Lang) => call<TurnResponse>("message", { token, json: { text, language } });
 export const pollMessages = (token: string, since: string) =>
-  call<{ messages: { id: string; sender: string; content: string; created_at: string }[]; mode: string }>("poll", { token, json: { since } });
+  call<{ messages: { id: string; sender: string; content: string; created_at: string }[]; mode: string; request_status: RequestStatus | null; cursor: string }>("poll", { token, json: { since } });
 export function sendVoice(token: string, audio: Blob, language: Lang, speak: boolean) {
   const form = new FormData();
   form.append("audio", audio, "speech.webm");

@@ -1,13 +1,13 @@
 import * as React from "react";
 import { useParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarClock, Loader2, Mic, MicOff, Send, Square, Volume2, VolumeX, UserRound } from "lucide-react";
+import { CalendarCheck, CalendarClock, CalendarX, Loader2, Mic, MicOff, Send, Square, Volume2, VolumeX, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { EmptyState, Skeleton } from "@/components/ui/feedback";
 import { cn } from "@/lib/utils";
 import type { Lang } from "@/types/db";
-import { AssistantError, getPublicSalon, pollMessages, sendMessage, sendVoice, startConversation } from "./api";
+import { AssistantError, getPublicSalon, pollMessages, type RequestStatus, sendMessage, sendVoice, startConversation } from "./api";
 import { COPY } from "./copy";
 import { useRecorder } from "./use-recorder";
 
@@ -27,9 +27,11 @@ export default function AssistantPage() {
   const [consented, setConsented] = React.useState(false);
   const [consentOpen, setConsentOpen] = React.useState(false);
   const [requestSent, setRequestSent] = React.useState(false);
+  const [requestStatus, setRequestStatus] = React.useState<RequestStatus>("PENDING_APPROVAL");
   const [humanMode, setHumanMode] = React.useState(false);
   const audioRef = React.useRef<HTMLAudioElement | null>(null);
-  const lastPoll = React.useRef(new Date().toISOString());
+  // Server-side cursor: starts at the epoch and only advances to stored message timestamps.
+  const lastPoll = React.useRef(new Date(0).toISOString());
   const listRef = React.useRef<HTMLDivElement>(null);
   const recorder = useRecorder();
   const t = COPY[lang ?? "en"];
@@ -43,7 +45,6 @@ export default function AssistantPage() {
       const s = await startConversation(slug, l);
       setSession({ token: s.token, voice: s.voice_available });
       setMessages([{ id: "welcome", from: "assistant", text: s.welcome }]);
-      lastPoll.current = new Date().toISOString();
     } catch {
       setError(COPY[l].error);
     }
@@ -55,8 +56,9 @@ export default function AssistantPage() {
     const id = setInterval(async () => {
       try {
         const r = await pollMessages(session.token, lastPoll.current);
+        if (r.cursor) lastPoll.current = r.cursor;
+        if (r.request_status) { setRequestStatus(r.request_status); setRequestSent(true); }
         if (r.messages.length) {
-          lastPoll.current = r.messages[r.messages.length - 1].created_at;
           setMessages((m) => [...m, ...r.messages.filter((x) => !m.some((y) => y.id === x.id)).map((x) => ({ id: x.id, from: "staff" as const, text: x.content }))]);
         }
         setHumanMode(r.mode === "HUMAN");
@@ -73,7 +75,7 @@ export default function AssistantPage() {
 
   function handleTurn(r: { reply: string; mode: string; actions: string[]; language: Lang }) {
     setMessages((m) => [...m, { id: crypto.randomUUID(), from: "assistant", text: r.reply }]);
-    if (r.actions.includes("booking_submitted")) setRequestSent(true);
+    if (r.actions.includes("booking_submitted")) { setRequestSent(true); setRequestStatus("PENDING_APPROVAL"); }
     if (r.mode === "HUMAN") setHumanMode(true);
     if (r.language !== lang) setLang(r.language);
   }
@@ -199,12 +201,7 @@ export default function AssistantPage() {
         {status === "thinking" && (
           <div className="flex items-center gap-2 text-sm text-muted"><Loader2 className="size-4 animate-spin" />{t.thinking}</div>
         )}
-        {requestSent && (
-          <div className="rounded-card border border-warning/40 bg-warning/10 p-4" data-testid="request-card">
-            <p className="flex items-center gap-2 font-medium"><CalendarClock className="size-4 text-warning" />{t.requestTitle}</p>
-            <p className="mt-1 text-sm text-muted">{t.requestPending}</p>
-          </div>
-        )}
+        {requestSent && <RequestCard status={requestStatus} t={t} />}
       </div>
 
       {error && <p role="alert" className="px-4 pb-2 text-sm text-danger">{error}</p>}
@@ -247,6 +244,25 @@ export default function AssistantPage() {
           </div>
         </DialogContent>
       </Dialog>
+    </div>
+  );
+}
+
+/** Mirrors the request's real status from the server; it never shows "confirmed" before staff approve. */
+function RequestCard({ status, t }: { status: RequestStatus; t: Record<string, string> }) {
+  const view = {
+    PENDING_APPROVAL: { tone: "border-warning/40 bg-warning/10", icon: <CalendarClock className="size-4 text-warning" />, text: t.requestPending },
+    APPROVED: { tone: "border-success/40 bg-success/10", icon: <CalendarCheck className="size-4 text-success" />, text: t.requestApproved },
+    REJECTED: { tone: "border-danger/40 bg-danger/10", icon: <CalendarX className="size-4 text-danger" />, text: t.requestRejected },
+    NEEDS_INFO: { tone: "border-accent/40 bg-accent/10", icon: <CalendarClock className="size-4 text-accent" />, text: t.requestReplied },
+    ALTERNATIVE_SUGGESTED: { tone: "border-accent/40 bg-accent/10", icon: <CalendarClock className="size-4 text-accent" />, text: t.requestReplied },
+    EXPIRED: { tone: "border-border bg-surface", icon: <CalendarX className="size-4 text-muted" />, text: t.requestClosed },
+    WITHDRAWN: { tone: "border-border bg-surface", icon: <CalendarX className="size-4 text-muted" />, text: t.requestClosed },
+  }[status];
+  return (
+    <div className={cn("rounded-card border p-4", view.tone)} data-testid="request-card" data-status={status}>
+      <p className="flex items-center gap-2 font-medium">{view.icon}{t.requestTitle}</p>
+      <p className="mt-1 text-sm text-muted">{view.text}</p>
     </div>
   );
 }

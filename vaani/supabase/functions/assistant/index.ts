@@ -118,12 +118,17 @@ async function voice(token: string | null, form: FormData) {
 
 async function poll(token: string | null, body: any) {
   const conv = await conversationFor(token);
-  const since = typeof body.since === "string" ? body.since : new Date(0).toISOString();
+  const since = typeof body.since === "string" && !Number.isNaN(Date.parse(body.since)) ? body.since : new Date(0).toISOString();
+  // The cursor only ever advances to a stored message's created_at (server clock), never the customer's
+  // phone clock, so a skewed device clock cannot hide messages.
   const { data, error } = await db.from("conversation_messages").select("id,sender,content,created_at")
     .eq("conversation_id", conv.id).gt("created_at", since).in("sender", ["STAFF", "SYSTEM"])
     .order("created_at").limit(50);
   if (error) throw error;
-  return { messages: data, mode: conv.mode };
+  const { data: req } = await db.from("appointment_requests").select("status")
+    .eq("conversation_id", conv.id).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  const cursor = data?.length ? data[data.length - 1].created_at : since;
+  return { messages: data, mode: conv.mode, request_status: req?.status ?? null, cursor };
 }
 
 Deno.serve(async (req) => {

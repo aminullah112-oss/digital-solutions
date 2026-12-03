@@ -65,6 +65,40 @@ describe("AssistantPage", () => {
     expect(screen.getByTestId("chat-log").textContent).not.toMatch(/confirmed|உறுதி செய்யப்பட்டது/i);
   });
 
+  it("updates the request card from the server status: pending until staff approve, then confirmed", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      api.sendMessage.mockResolvedValue({ reply: "Request sent.", language: "en", mode: "AI", actions: ["booking_submitted"] });
+      api.pollMessages
+        .mockResolvedValueOnce({ messages: [], mode: "AI", request_status: "PENDING_APPROVAL", cursor: "1970-01-01T00:00:00.000Z" })
+        .mockResolvedValue({
+          messages: [{ id: "m9", sender: "SYSTEM", content: "Your appointment is confirmed.", created_at: "2026-12-03T19:40:33.829Z" }],
+          mode: "AI", request_status: "APPROVED", cursor: "2026-12-03T19:40:33.829Z",
+        });
+      renderPage();
+      await user.click(await screen.findByTestId("lang-en"));
+      await user.type(screen.getByTestId("chat-input"), "beard trim saturday 5pm");
+      await user.click(screen.getByTestId("chat-send"));
+      expect(within(await screen.findByTestId("request-card")).getByText(COPY.en.requestPending)).toBeInTheDocument();
+
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(api.pollMessages).toHaveBeenNthCalledWith(1, "tok", "1970-01-01T00:00:00.000Z");
+      expect(screen.getByTestId("request-card")).toHaveAttribute("data-status", "PENDING_APPROVAL");
+
+      await vi.advanceTimersByTimeAsync(5000);
+      await waitFor(() => expect(screen.getByTestId("request-card")).toHaveAttribute("data-status", "APPROVED"));
+      expect(within(screen.getByTestId("request-card")).getByText(COPY.en.requestApproved)).toBeInTheDocument();
+      expect(screen.queryByText(COPY.en.requestPending)).not.toBeInTheDocument();
+      expect(screen.getByText("Your appointment is confirmed.")).toBeInTheDocument();
+
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(api.pollMessages).toHaveBeenLastCalledWith("tok", "2026-12-03T19:40:33.829Z");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("asks for voice consent before the microphone is opened, and respects 'type instead'", async () => {
     const user = userEvent.setup();
     renderPage();
