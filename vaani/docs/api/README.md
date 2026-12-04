@@ -33,17 +33,24 @@ Runs housekeeping (expire holds, enqueue reminders) and sends up to 25 due notif
 ## WhatsApp message templates
 
 Outside the 24-hour customer service window WhatsApp only delivers pre-approved templates. Create these in Meta Business
-Manager (category **Utility**, languages `ta` and `en`) and enter their names in **Settings → WhatsApp**:
+Manager and enter their names in **Settings → WhatsApp**.
 
-| Event | Suggested name | Body parameters (in order) |
-|---|---|---|
-| APPROVED | `vaani_booking_approved` | {{1}} salon, {{2}} service, {{3}} date and time |
-| REJECTED | `vaani_booking_declined` | {{1}} salon, {{2}} service, {{3}} date and time |
-| NEEDS_INFO | `vaani_more_info` | {{1}} salon, {{2}} service, {{3}} requested date and time (body asks them to reply in chat) |
-| ALTERNATIVE_SUGGESTED | `vaani_alternative_time` | {{1}} salon, {{2}} service, {{3}} proposed date and time |
-| RESCHEDULED | `vaani_rescheduled` | {{1}} salon, {{2}} service, {{3}} new date and time |
-| CANCELLED | `vaani_cancelled` | {{1}} salon, {{2}} service, {{3}} date and time |
-| REMINDER | `vaani_reminder` | {{1}} salon, {{2}} service, {{3}} date and time |
+Meta rejects bodies that start or end with a variable, or that put two variables next to each other, so every body
+below has fixed text around its variables. Parameters are always `{{1}}` salon, `{{2}}` service, `{{3}}` date and time
+(for ALTERNATIVE_SUGGESTED, `{{3}}` is the proposed time). Approved reschedules are sent as APPROVED.
+
+| Event | Name | English body | Tamil body |
+|---|---|---|---|
+| APPROVED | `vaani_approved` | Good news from {{1}}: your {{2}} appointment on {{3}} is confirmed. ✅ | நற்செய்தி! {{1}}: உங்கள் {{2}} முன்பதிவு {{3}}-க்கு உறுதிப்படுத்தப்பட்டது. ✅ |
+| REJECTED | `vaani_rejected` | Update from {{1}}: sorry, we can't accept your {{2}} request for {{3}}. Reply to pick another time. | சலூன் அறிவிப்பு – {{1}}: மன்னிக்கவும், உங்கள் {{2}} கோரிக்கையை ({{3}}) ஏற்க முடியவில்லை. வேறு நேரம் தேர்வு செய்ய பதில் அனுப்புங்கள். |
+| ALTERNATIVE_SUGGESTED | `vaani_alternative` | Update from {{1}}: we can't do your {{2}} at the time you asked. Would {{3}} work for you? Reply yes or no. | சலூன் அறிவிப்பு – {{1}}: நீங்கள் கேட்ட நேரத்தில் {{2}} செய்ய இயலவில்லை. {{3}} உங்களுக்கு சரியா? சரி / இல்லை என பதில் அனுப்புங்கள். |
+| INFO_REQUESTED | `vaani_info` | Message from {{1}}: we have a question about your {{2}} request for {{3}}. Please reply to this message. | சலூன் செய்தி – {{1}}: உங்கள் {{2}} கோரிக்கை ({{3}}) பற்றி ஒரு கேள்வி உள்ளது. இந்தச் செய்திக்கு பதில் அனுப்புங்கள். |
+| CANCELLED | `vaani_cancelled` | Update from {{1}}: your {{2}} appointment on {{3}} has been cancelled. | சலூன் அறிவிப்பு – {{1}}: உங்கள் {{2}} முன்பதிவு ({{3}}) ரத்து செய்யப்பட்டது. |
+| REMINDER | `vaani_reminder` | ⏰ Reminder: your {{2}} at {{1}} is on {{3}}. See you then! | ⏰ நினைவூட்டல்: {{1}}-ல் உங்கள் {{2}} {{3}} அன்று. உங்களை எதிர்பார்க்கிறோம்! |
+
+Create each with category **Utility** and languages **English** (`en`, not `en_US`) and **Tamil** (`ta`); VAANI sends
+those exact codes. The event list lives in `src/lib/whatsapp-templates.ts`; a unit test fails if it drifts from the
+database enum or the events the SQL emits.
 
 The parameter order is defined in `_shared/notify-format.ts` (`templateParams`). If an event has no template and the
 window is closed, the notification is marked FAILED ("Outside 24h window and no template configured"), never sent as free text.

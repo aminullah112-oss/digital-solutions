@@ -86,3 +86,26 @@ describe("webhook signature fails closed", () => {
     expect(await verifySignature("", body, forged)).toBe(false);
   });
 });
+
+describe("WhatsApp template events stay in sync with the database", async () => {
+  const { TEMPLATE_EVENTS } = await import("@/lib/whatsapp-templates");
+  const { templateParams } = await import("@shared/notify-format.ts");
+  const files = import.meta.glob<string>("../../supabase/migrations/*.sql", { query: "?raw", import: "default", eager: true });
+  const sql = Object.keys(files).sort().map((k) => files[k]).join("\n");
+  const enumBody = /create type public\.notification_event as enum \(([^)]*)\)/.exec(sql)?.[1] ?? "";
+  const enumValues = [...enumBody.matchAll(/'([A-Z_]+)'/g)].map((m) => m[1]);
+  const emitted = new Set([...sql.matchAll(/'([A-Z_]+)'/g)].map((m) => m[1]));
+  const sample = { salon_name: "H&S Salon", service_en: "Beard Trim", service_ta: "தாடி டிரிம்", starts_at: "2026-12-05T11:30:00Z",
+    proposed_starts_at: "2026-12-05T12:30:00Z", timezone: "Asia/Kolkata", message: "Which stylist?" };
+
+  it.each(TEMPLATE_EVENTS.map((t) => t.event))("%s is a real, emitted event with copy and three template parameters", (event) => {
+    expect(enumValues).toContain(event);
+    expect(emitted.has(event)).toBe(true);
+    for (const lang of ["en", "ta"] as const) {
+      expect(formatNotification(event, lang, sample)).not.toBe("");
+      const params = templateParams(event, lang, sample);
+      expect(params).toHaveLength(3);
+      expect(params.every((p) => p.length > 0)).toBe(true);
+    }
+  });
+});

@@ -11,9 +11,8 @@ import { ErrorState, ListSkeleton, PageHeader } from "@/components/ui/feedback";
 import { Field, Input, NativeSelect, Textarea } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
 import { friendlyError } from "@/lib/utils";
+import { TEMPLATE_EVENTS } from "@/lib/whatsapp-templates";
 
-// Events that can be sent to a customer on WhatsApp outside the 24-hour service window.
-const TEMPLATE_EVENTS = ["APPROVED", "REJECTED", "NEEDS_INFO", "ALTERNATIVE_SUGGESTED", "RESCHEDULED", "CANCELLED", "REMINDER"] as const;
 const TIMEZONES = ["Asia/Kolkata", "Asia/Colombo", "Asia/Singapore", "Asia/Kuala_Lumpur", "Asia/Dubai", "Europe/London", "America/Toronto"];
 
 const schema = z.object({
@@ -57,7 +56,7 @@ export default function SettingsPage() {
       booking_horizon_days: q.data.settings.booking_horizon_days, min_lead_minutes: q.data.settings.min_lead_minutes,
       reminder_hours_before: q.data.settings.reminder_hours_before, default_language: q.data.settings.default_language,
       ai_enabled: q.data.settings.ai_enabled, ai_instructions: q.data.settings.ai_instructions ?? "",
-      templates: Object.fromEntries(TEMPLATE_EVENTS.map((e) => [e, (q.data.settings.whatsapp_templates as Record<string, string>)[e] ?? ""])),
+      templates: Object.fromEntries(TEMPLATE_EVENTS.map(({ event }) => [event, (q.data.settings.whatsapp_templates as Record<string, string>)[event] ?? ""])),
     },
   });
   const save = useMutation({
@@ -132,8 +131,8 @@ export default function SettingsPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-4 sm:grid-cols-2">
-            {TEMPLATE_EVENTS.map((ev) => (
-              <Field key={ev} label={ev.replaceAll("_", " ").toLowerCase()} error={e.templates?.[ev]?.message}><Input placeholder="booking_approved" {...form.register(`templates.${ev}`)} /></Field>
+            {TEMPLATE_EVENTS.map(({ event, label, suggested }) => (
+              <Field key={event} label={label} error={e.templates?.[event]?.message}><Input placeholder={suggested} {...form.register(`templates.${event}`)} /></Field>
             ))}
           </CardContent>
         </Card>

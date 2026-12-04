@@ -20,8 +20,9 @@ const STATUS_TONE: Record<string, "neutral" | "success" | "warning" | "danger" |
   PENDING: "warning", SENDING: "accent", SENT: "success", FAILED: "danger", SKIPPED: "neutral",
 };
 const EVENT_LABEL: Record<string, string> = {
-  APPROVAL_REQUIRED: "New request to approve", APPROVED: "Booking approved", REJECTED: "Booking declined", NEEDS_INFO: "More info requested",
-  ALTERNATIVE_SUGGESTED: "Another time suggested", RESCHEDULED: "Rescheduled", CANCELLED: "Cancelled", REMINDER: "Reminder", HANDOFF: "Customer wants a person",
+  REQUEST_RECEIVED: "Request received", APPROVAL_REQUIRED: "New request to approve", APPROVED: "Booking approved", REJECTED: "Booking declined",
+  INFO_REQUESTED: "More info requested", ALTERNATIVE_SUGGESTED: "Another time suggested", CANCELLED: "Cancelled", REMINDER: "Reminder",
+  HANDOFF_REQUIRED: "Customer wants a person", STAFF_MESSAGE: "Staff message",
 };
 
 export default function NotificationsPage() {
