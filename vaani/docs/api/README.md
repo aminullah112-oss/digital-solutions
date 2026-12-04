@@ -46,7 +46,7 @@ below has fixed text around its variables. Parameters are always `{{1}}` salon, 
 | ALTERNATIVE_SUGGESTED | `vaani_alternative` | Update from {{1}}: we can't do your {{2}} at the time you asked. Would {{3}} work for you? Reply yes or no. | சலூன் அறிவிப்பு – {{1}}: நீங்கள் கேட்ட நேரத்தில் {{2}} செய்ய இயலவில்லை. {{3}} உங்களுக்கு சரியா? சரி / இல்லை என பதில் அனுப்புங்கள். |
 | INFO_REQUESTED | `vaani_info` | Message from {{1}}: we have a question about your {{2}} request for {{3}}. Please reply to this message. | சலூன் செய்தி – {{1}}: உங்கள் {{2}} கோரிக்கை ({{3}}) பற்றி ஒரு கேள்வி உள்ளது. இந்தச் செய்திக்கு பதில் அனுப்புங்கள். |
 | CANCELLED | `vaani_cancelled` | Update from {{1}}: your {{2}} appointment on {{3}} has been cancelled. | சலூன் அறிவிப்பு – {{1}}: உங்கள் {{2}} முன்பதிவு ({{3}}) ரத்து செய்யப்பட்டது. |
-| REMINDER | `vaani_reminder` | ⏰ Reminder: your {{2}} at {{1}} is on {{3}}. See you then! | ⏰ நினைவூட்டல்: {{1}}-ல் உங்கள் {{2}} {{3}} அன்று. உங்களை எதிர்பார்க்கிறோம்! |
+| REMINDER | `vaani_reminder` | ⏰ Reminder: your {{2}} at {{1}} is on {{3}}. See you then! | ⏰ நினைவூட்டல்: {{1}}-ல் உங்கள் {{2}} சந்திப்பு {{3}} அன்று. உங்களை எதிர்பார்க்கிறோம்! |
 
 Create each with category **Utility** and languages **English** (`en`, not `en_US`) and **Tamil** (`ta`); VAANI sends
 those exact codes. The event list lives in `src/lib/whatsapp-templates.ts`; a unit test fails if it drifts from the
