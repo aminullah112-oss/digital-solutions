@@ -546,7 +546,7 @@ const LABS = [
   // their shorter Sunday hours (7:00-14:00) aren't representable since this schema has no
   // per-day-of-week field. rating is null: no aggregate rating exists, and an invented one
   // would mislead patients.
-  { id: "LAB-6", name: "Dr. Sheela Fever Labs & Diagnostics", city: "Chennai", address: "143, 144, LIC Jeevan Pallava, 142, Thiruvottiyur High Rd, New Washermenpet, Tondiarpet, Chennai, Tamil Nadu 600081", phone: "+91 99627 03342", openTime: "07:00", closeTime: "20:00", estimatedReportHours: 8, rating: null },
+  { id: "LAB-6", name: "Dr. Sheela Fever Labs & Diagnostics", city: "Chennai", address: "143, 144, LIC Jeevan Pallava, 142, Thiruvottiyur High Rd, New Washermenpet, Tondiarpet, Chennai, Tamil Nadu 600081", phone: "+91 93637 03342", openTime: "07:00", closeTime: "20:00", estimatedReportHours: 8, rating: null },
 ];
 
 const INVESTIGATIONS = [
