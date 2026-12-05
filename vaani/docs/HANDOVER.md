@@ -64,7 +64,7 @@ Supabase project: `bjroojwhlhmapwgvqdqs` (ap-south-1) · Netlify site: `vaani-sa
 | 13 | Remembering the chat after the tab is closed or reloaded (recommended) | Dev | Customers coming back to see their status |
 | 14 | Revoke the Supabase personal access token after setup | Operator | Security hygiene |
 | 15 | Decide the Supabase plan (free projects pause after a week idle) | Operator | Uptime |
-| 16 | Gopinath's voice clone: his written consent, a clean 2–3 min recording (voice recorder app, not WhatsApp), ElevenLabs account with `ELEVENLABS_API_KEY` and voice ID saved in Supabase | Salon owner + operator | Replies spoken in his voice (dev then wires the TTS provider and tests with real audio) |
+| 16 | Gopinath's voice clone: his written consent, a clean 2–3 min recording (voice recorder app, not WhatsApp), ElevenLabs (chosen provider; Starter $6/mo for a quick clone, Creator $22/mo for a Professional clone, billed to H&S at cost) with `ELEVENLABS_API_KEY` and voice ID saved in Supabase | Salon owner + operator | Replies spoken in his voice (dev then wires the TTS provider and tests with real audio) |
 
 ## Proposed next phases
 See `docs/proposal/vaani-proposal-{1,2,3}.png`.
