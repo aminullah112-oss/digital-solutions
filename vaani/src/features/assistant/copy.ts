@@ -7,7 +7,6 @@ export const COPY: Record<Lang, Record<string, string>> = {
     send: "அனுப்பு",
     listening: "கேட்கிறேன்… முடிந்ததும் மீண்டும் அழுத்தவும்",
     thinking: "யோசிக்கிறேன்…",
-    speaking: "வாணி பேசுகிறார்",
     stop: "நிறுத்து",
     micStart: "பேச அழுத்தவும்",
     micStop: "பதிவை நிறுத்து",
@@ -37,7 +36,6 @@ export const COPY: Record<Lang, Record<string, string>> = {
     send: "Send",
     listening: "Listening… tap again when you're done",
     thinking: "Thinking…",
-    speaking: "Vaani is speaking",
     stop: "Stop",
     micStart: "Tap to speak",
     micStop: "Stop recording",
@@ -62,3 +60,20 @@ export const COPY: Record<Lang, Record<string, string>> = {
     limit: "This conversation has reached its limit. Please refresh the page.",
   },
 };
+
+export interface AssistantPersona { owner_name_en?: string | null; owner_name_ta?: string | null }
+
+/**
+ * Mirrors assistantLabel() in supabase/functions/_shared/replies.ts. The "AI assistant" wording is
+ * always added, so customers are told they are talking to an AI whatever name the salon sets.
+ */
+export function assistantLabel(p: AssistantPersona | null | undefined, lang: Lang) {
+  const en = p?.owner_name_en?.trim() || null;
+  const ta = p?.owner_name_ta?.trim() || en;
+  if (lang === "ta") return ta ? `${ta} அவர்களின் AI உதவியாளர்` : "வாணி, சலூனின் AI உதவியாளர்";
+  return en ? `${en}'s AI assistant` : "Vaani, the salon's AI assistant";
+}
+
+export function speakingLabel(p: AssistantPersona | null | undefined, lang: Lang) {
+  return lang === "ta" ? `${assistantLabel(p, lang)} பேசுகிறார்` : `${assistantLabel(p, lang)} is speaking`;
+}

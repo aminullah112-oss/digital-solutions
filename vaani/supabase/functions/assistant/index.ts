@@ -45,8 +45,11 @@ async function start(body: any) {
     log("assistant.start_rate_limited", { salon_id: salonRow.id, count });
     throw new HttpError(429, "BUSY");
   }
+  const { data: persona, error: pe } = await db.from("salon_settings")
+    .select("assistant_owner_name_en,assistant_owner_name_ta").eq("salon_id", salonRow.id).single();
+  if (pe) throw pe;
   const token = randomToken();
-  const welcome = R.welcome(salonRow.name, lang);
+  const welcome = R.welcome({ name: salonRow.name, ...persona }, lang);
   const { data: conv, error: e2 } = await db.from("conversations").insert({
     salon_id: salonRow.id, channel: "WEB_CHAT", language: lang, session_token_hash: await sha256Hex(token),
   }).select("id").single();

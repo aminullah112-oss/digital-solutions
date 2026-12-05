@@ -22,10 +22,24 @@ export function priceLine(s: CatalogService, salon: SalonContext, lang: Lang) {
   return `• ${serviceName(s, lang)} — ${p}${was}, ${dur}`;
 }
 
+export type Persona = Pick<SalonContext, "assistant_owner_name_en" | "assistant_owner_name_ta">;
+
+/**
+ * How the assistant names itself. A salon can present it as "<owner>'s AI assistant", but the
+ * "AI assistant" wording is always added here: customers are always told they are talking to an AI,
+ * even when the reply is spoken in a cloned voice.
+ */
+export function assistantLabel(p: Persona, lang: Lang) {
+  const en = p.assistant_owner_name_en?.trim() || null;
+  const ta = p.assistant_owner_name_ta?.trim() || en;
+  if (lang === "ta") return ta ? `${ta} அவர்களின் AI உதவியாளர்` : "வாணி, சலூனின் AI உதவியாளர்";
+  return en ? `${en}'s AI assistant` : "Vaani, the salon's AI assistant";
+}
+
 export const R = {
-  welcome: (salon: string, lang: Lang) => lang === "ta"
-    ? `வணக்கம்! ${salon}-க்கு வரவேற்கிறோம். நான் வாணி, உங்கள் உதவியாளர். முன்பதிவு, விலை அல்லது நேரம் பற்றி கேளுங்கள்.`
-    : `Hello! Welcome to ${salon}. I'm Vaani, the salon assistant. I can help with appointments, prices and timings.`,
+  welcome: (salon: Pick<SalonContext, "name"> & Persona, lang: Lang) => lang === "ta"
+    ? `வணக்கம்! ${salon.name}-க்கு வரவேற்கிறோம். நான் ${assistantLabel(salon, lang)}. முன்பதிவு, விலை அல்லது நேரம் பற்றி கேளுங்கள்.`
+    : `Hello! Welcome to ${salon.name}. I'm ${assistantLabel(salon, lang)}. I can help with appointments, prices and timings.`,
 
   askService: (salon: SalonContext, lang: Lang) => {
     const names = salon.services.slice(0, 8).map((s) => serviceName(s, lang)).join(", ");

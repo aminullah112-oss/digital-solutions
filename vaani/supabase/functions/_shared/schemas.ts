@@ -119,4 +119,7 @@ export interface SalonContext {
   hours: { weekday: number; opens_at: string; closes_at: string }[];
   services: CatalogService[];
   ai_instructions?: string | null;
+  /** Person the assistant speaks for (e.g. the owner). Null = default VAANI persona. */
+  assistant_owner_name_en?: string | null;
+  assistant_owner_name_ta?: string | null;
 }

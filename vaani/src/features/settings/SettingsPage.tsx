@@ -12,6 +12,7 @@ import { Field, Input, NativeSelect, Textarea } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
 import { friendlyError } from "@/lib/utils";
 import { TEMPLATE_EVENTS } from "@/lib/whatsapp-templates";
+import { assistantLabel } from "@/features/assistant/copy";
 
 const TIMEZONES = ["Asia/Kolkata", "Asia/Colombo", "Asia/Singapore", "Asia/Kuala_Lumpur", "Asia/Dubai", "Europe/London", "America/Toronto"];
 
@@ -28,6 +29,8 @@ const schema = z.object({
   default_language: z.enum(["ta", "en"]),
   ai_enabled: z.boolean(),
   ai_instructions: z.string().max(4000).optional(),
+  assistant_owner_name_en: z.string().trim().max(40).regex(/^[^\r\n{}<>"`]*$/, "Letters, spaces and . only").refine((v) => v === "" || v.length >= 2, "At least 2 characters").optional(),
+  assistant_owner_name_ta: z.string().trim().max(40).regex(/^[^\r\n{}<>"`]*$/, "Letters, spaces and . only").refine((v) => v === "" || v.length >= 2, "At least 2 characters").optional(),
   templates: z.record(z.string(), z.string().trim().max(512).regex(/^[a-z0-9_]*$/, "Lowercase letters, digits and _ only")),
 });
 type Values = z.input<typeof schema>;
@@ -56,6 +59,7 @@ export default function SettingsPage() {
       booking_horizon_days: q.data.settings.booking_horizon_days, min_lead_minutes: q.data.settings.min_lead_minutes,
       reminder_hours_before: q.data.settings.reminder_hours_before, default_language: q.data.settings.default_language,
       ai_enabled: q.data.settings.ai_enabled, ai_instructions: q.data.settings.ai_instructions ?? "",
+      assistant_owner_name_en: q.data.settings.assistant_owner_name_en ?? "", assistant_owner_name_ta: q.data.settings.assistant_owner_name_ta ?? "",
       templates: Object.fromEntries(TEMPLATE_EVENTS.map(({ event }) => [event, (q.data.settings.whatsapp_templates as Record<string, string>)[event] ?? ""])),
     },
   });
@@ -68,6 +72,7 @@ export default function SettingsPage() {
         hold_minutes: v.hold_minutes, slot_interval_minutes: v.slot_interval_minutes, booking_horizon_days: v.booking_horizon_days,
         min_lead_minutes: v.min_lead_minutes, reminder_hours_before: v.reminder_hours_before, default_language: v.default_language,
         ai_enabled: v.ai_enabled, ai_instructions: v.ai_instructions || null,
+        assistant_owner_name_en: v.assistant_owner_name_en || null, assistant_owner_name_ta: v.assistant_owner_name_ta || null,
         whatsapp_templates: Object.fromEntries(Object.entries(v.templates).filter(([, name]) => name)),
       }).eq("salon_id", salon.salon_id);
       if (st.error) throw st.error;
@@ -114,8 +119,20 @@ export default function SettingsPage() {
           </CardContent>
         </Card>
         <Card>
-          <CardHeader><CardTitle>Assistant</CardTitle><CardDescription>Vaani never confirms bookings, never quotes prices outside your service list and never offers discounts.</CardDescription></CardHeader>
+          <CardHeader><CardTitle>Assistant</CardTitle><CardDescription>The assistant never confirms bookings, never quotes prices outside your service list and never offers discounts.</CardDescription></CardHeader>
           <CardContent className="flex flex-col gap-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Assistant speaks for (name)" hint="e.g. the owner's name. Leave empty to use Vaani." error={e.assistant_owner_name_en?.message}>
+                <Input placeholder="Gopinath" data-testid="owner-name-en" {...form.register("assistant_owner_name_en")} />
+              </Field>
+              <Field label="Same name in Tamil" hint="Used in Tamil replies. Falls back to the English name." error={e.assistant_owner_name_ta?.message}>
+                <Input lang="ta" placeholder="கோபிநாத்" {...form.register("assistant_owner_name_ta")} />
+              </Field>
+            </div>
+            <p className="text-sm text-muted" data-testid="persona-preview">
+              Customers see: <span className="text-fg">"I'm {assistantLabel({ owner_name_en: form.watch("assistant_owner_name_en"), owner_name_ta: form.watch("assistant_owner_name_ta") }, "en")}."</span>{" "}
+              The words "AI assistant" are always included, so customers know they are talking to an AI, even in a cloned voice.
+            </p>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" {...form.register("ai_enabled")} />Assistant answers customers automatically</label>
             <Field label="Extra instructions for this salon" hint="e.g. parking details, 'ask about hair length for colouring'. Customers never see this text." error={e.ai_instructions?.message}>
               <Textarea rows={5} {...form.register("ai_instructions")} />

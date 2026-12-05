@@ -8,7 +8,7 @@ import { EmptyState, Skeleton } from "@/components/ui/feedback";
 import { cn } from "@/lib/utils";
 import type { Lang } from "@/types/db";
 import { AssistantError, getPublicSalon, pollMessages, type RequestStatus, sendMessage, sendVoice, startConversation } from "./api";
-import { COPY } from "./copy";
+import { assistantLabel, COPY, speakingLabel } from "./copy";
 import { useRecorder } from "./use-recorder";
 
 type Msg = { id: string; from: "customer" | "assistant" | "staff"; text: string; voice?: boolean };
@@ -151,7 +151,7 @@ export default function AssistantPage() {
     return (
       <div className="flex min-h-full items-center justify-center bg-[radial-gradient(ellipse_at_top,_color-mix(in_srgb,var(--accent)_18%,transparent),_transparent_60%)] p-6">
         <div className="w-full max-w-md text-center">
-          <p className="text-xs uppercase tracking-[0.25em] text-champagne">Vaani · வாணி</p>
+          <p className="text-xs text-champagne" data-testid="assistant-label"><span lang="ta">{assistantLabel(salon.assistant, "ta")}</span> · {assistantLabel(salon.assistant, "en")}</p>
           <h1 className="mt-3 font-display text-4xl">{salon.name}</h1>
           <p className="mt-2 text-muted">வணக்கம்! Hello! {COPY.ta.chooseLanguage} · {COPY.en.chooseLanguage}</p>
           <div className="mt-8 grid grid-cols-2 gap-3">
@@ -170,7 +170,7 @@ export default function AssistantPage() {
       <header className="flex items-center justify-between border-b border-border px-4 py-3">
         <div>
           <p className="font-display text-lg leading-tight">{salon.name}</p>
-          <p className="text-xs text-muted">Vaani · {lang === "ta" ? "தமிழ்" : "English"}</p>
+          <p className="text-xs text-muted">{assistantLabel(salon.assistant, lang)} · {lang === "ta" ? "தமிழ்" : "English"}</p>
         </div>
         <div className="flex items-center gap-1">
           <Button variant="ghost" size="sm" onClick={() => setLang(lang === "ta" ? "en" : "ta")} aria-label="Switch language">{lang === "ta" ? "EN" : "தமிழ்"}</Button>
@@ -211,7 +211,7 @@ export default function AssistantPage() {
         {status === "speaking" && (
           <div className="mb-2 flex items-center justify-center gap-3 text-sm text-champagne">
             <span className="flex h-4 items-end gap-0.5" aria-hidden>{[0, 1, 2, 3].map((i) => <span key={i} className="speaking-bar w-1 rounded bg-champagne" style={{ animationDelay: `${i * 0.12}s` }} />)}</span>
-            {t.speaking}
+            {speakingLabel(salon.assistant, lang)}
             <Button size="sm" variant="outline" onClick={stopSpeaking}><Square />{t.stop}</Button>
           </div>
         )}

@@ -40,6 +40,13 @@ beforeEach(() => {
 });
 
 describe("AssistantPage", () => {
+  it("shows the owner persona with the AI disclosure on the language screen", async () => {
+    api.getPublicSalon.mockResolvedValue({ ...SALON, assistant: { owner_name_en: "Gopinath", owner_name_ta: "கோபிநாத்" } });
+    renderPage();
+    const label = await screen.findByTestId("assistant-label");
+    expect(label.textContent).toBe("கோபிநாத் அவர்களின் AI உதவியாளர் · Gopinath's AI assistant");
+  });
+
   it("shows 'salon not found' for an unknown link", async () => {
     api.getPublicSalon.mockResolvedValue(null);
     renderPage();

@@ -43,6 +43,16 @@ describe("tenant isolation", () => {
     const { rows } = await as(anon, "select public.get_public_salon('salon-a') as s");
     expect(rows[0].s.services.map((s: any) => s.name_en)).toEqual(["Facial", "Haircut"]);
     expect(JSON.stringify(rows[0].s)).not.toContain("whatsapp_phone_number_id");
+    expect(rows[0].s.assistant).toEqual({ owner_name_en: null, owner_name_ta: null });
+  });
+
+  it("assistant persona name is exposed publicly and rejects markup", async () => {
+    await as(service, "update public.salon_settings set assistant_owner_name_en = 'Gopinath', assistant_owner_name_ta = 'கோபிநாத்' where salon_id = $1", [a.salonId]);
+    const { rows } = await as(anon, "select public.get_public_salon('salon-a') as s");
+    expect(rows[0].s.assistant).toEqual({ owner_name_en: "Gopinath", owner_name_ta: "கோபிநாத்" });
+    await expect(as(service, "update public.salon_settings set assistant_owner_name_en = '<b>x</b>' where salon_id = $1", [a.salonId]))
+      .rejects.toThrow(/check constraint/);
+    await as(service, "update public.salon_settings set assistant_owner_name_en = null, assistant_owner_name_ta = null where salon_id = $1", [a.salonId]);
   });
 
   it("anon cannot call workflow functions", async () => {

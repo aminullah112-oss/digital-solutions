@@ -12,7 +12,7 @@ export async function loadSalonContext(db: SupabaseClient, salonId: string): Pro
     db.from("services").select("id,name_en,name_ta,price,promo_price,promo_valid_until,duration_minutes,aliases")
       .eq("salon_id", salonId).eq("is_active", true).is("deleted_at", null).order("name_en"),
     db.from("salon_working_hours").select("weekday,opens_at,closes_at").eq("salon_id", salonId).order("weekday"),
-    db.from("salon_settings").select("ai_instructions").eq("salon_id", salonId).single(),
+    db.from("salon_settings").select("ai_instructions,assistant_owner_name_en,assistant_owner_name_ta").eq("salon_id", salonId).single(),
   ]);
   for (const r of [salon, services, hours, settings]) if (r.error) throw r.error;
   if (!salon.data!.is_active || salon.data!.deleted_at) throw new Error("SALON_INACTIVE");
@@ -21,6 +21,8 @@ export async function loadSalonContext(db: SupabaseClient, salonId: string): Pro
     ...salon.data!,
     hours: hours.data!,
     ai_instructions: settings.data!.ai_instructions,
+    assistant_owner_name_en: settings.data!.assistant_owner_name_en,
+    assistant_owner_name_ta: settings.data!.assistant_owner_name_ta,
     services: services.data!.map((s) => ({
       id: s.id, name_en: s.name_en, name_ta: s.name_ta, duration_minutes: s.duration_minutes, aliases: s.aliases,
       price: Number(s.price),

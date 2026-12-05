@@ -253,7 +253,7 @@ async function route(t: Turn): Promise<string | null> {
     return reAsk(t);
   }
   if (containsAny(normalize(t.input.text), ["hi", "hello", "vanakkam", "வணக்கம்", "hai", "hey"])) {
-    return R.welcome(t.salon.name, t.lang);
+    return R.welcome(t.salon, t.lang);
   }
   return null;
 }

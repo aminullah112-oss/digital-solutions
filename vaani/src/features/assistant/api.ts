@@ -1,9 +1,11 @@
+import type { AssistantPersona } from "./copy";
 import { functionsUrl, supabase } from "@/lib/supabase";
 import type { Lang } from "@/types/db";
 
 export interface PublicSalon {
   id: string; name: string; slug: string; timezone: string; currency: string; phone: string | null; address: string | null;
   default_language: Lang;
+  assistant?: AssistantPersona | null;
   services: { id: string; name_en: string; name_ta: string | null; price: number; promo_price: number | null; duration_minutes: number }[];
 }
 

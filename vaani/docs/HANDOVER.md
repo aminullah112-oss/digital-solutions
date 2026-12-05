@@ -13,6 +13,7 @@ Supabase project: `bjroojwhlhmapwgvqdqs` (ap-south-1) · Netlify site: `vaani-sa
 - Approval and audit logs.
 - Customer data export and erasure, including stored voice-note files.
 - Chat request card that follows the real request status (pending, confirmed, declined, salon replied, closed).
+- Per-salon assistant persona (Settings → Assistant). H&S presents it as "Gopinath's AI assistant" / "கோபிநாத் அவர்களின் AI உதவியாளர்". The "AI assistant" wording is added by code and can't be removed, and the model is told never to claim to be Gopinath.
 
 **Security**
 - RLS on all 25 tables. Anonymous users can call only the public catalogue function.
@@ -22,7 +23,7 @@ Supabase project: `bjroojwhlhmapwgvqdqs` (ap-south-1) · Netlify site: `vaani-sa
 - Supabase advisors were run. RLS initplan and the important foreign-key indexes were fixed; the remaining findings are intentional and documented.
 
 **Infrastructure**
-- 7 migrations applied.
+- 8 migrations applied.
 - 3 Edge Functions deployed: `assistant`, `whatsapp-webhook`, `notifications-dispatch`.
 - pg_cron runs the dispatcher every minute.
 - Netlify site with CSP, HSTS and frame-blocking headers.
@@ -63,6 +64,7 @@ Supabase project: `bjroojwhlhmapwgvqdqs` (ap-south-1) · Netlify site: `vaani-sa
 | 13 | Remembering the chat after the tab is closed or reloaded (recommended) | Dev | Customers coming back to see their status |
 | 14 | Revoke the Supabase personal access token after setup | Operator | Security hygiene |
 | 15 | Decide the Supabase plan (free projects pause after a week idle) | Operator | Uptime |
+| 16 | Gopinath's voice clone: his written consent, a clean 2–3 min recording (voice recorder app, not WhatsApp), ElevenLabs account with `ELEVENLABS_API_KEY` and voice ID saved in Supabase | Salon owner + operator | Replies spoken in his voice (dev then wires the TTS provider and tests with real audio) |
 
 ## Proposed next phases
 See `docs/proposal/vaani-proposal-{1,2,3}.png`.
