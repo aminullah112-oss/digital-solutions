@@ -20,7 +20,7 @@
 
     <!-- Auth -->
     <string name="app_tagline">Book lab tests. Get your sample collected at home.</string>
-    <string name="welcome_perk_home_collection">Free home sample collection</string>
+    <string name="welcome_perk_home_collection">Home sample collection</string>
     <string name="welcome_perk_certified_labs">Reports from certified labs</string>
     <string name="welcome_perk_fast_reports">Reports delivered in the app</string>
     <string name="get_started">Get Started</string>
