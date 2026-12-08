@@ -25,6 +25,19 @@ import { site, toolkitReady } from '../../data/site';
   <h2>Using it with the site</h2>
   <p>The free calculators stay free. If you only need a quick answer, use them. The workbook is for repeated checks, offline work and adapting the method. Start with the guides on <a href="/voltage-drop-formula/">voltage drop</a> and the <a href="/relay-setting-checklist/">relay setting checklist</a> to see how the calculations are explained.</p>
 
+  <h2>Available now: Project Design Kit</h2>
+  <div class="product">
+    <div class="product-header">
+      <div>
+        <span class="code">MDC-AI-001</span>
+        <h3>AI Data Centre Electrical Design Kit</h3>
+      </div>
+      <div class="price">$97</div>
+    </div>
+    <p>A fully worked electrical design project for a 300-rack AI data centre — 33kV supply to rack PDUs. Six Excel workbooks: load calculations, cable sizing, fault current analysis (IEC 60909), protection settings, commissioning checklists, and 45 exam-style exercises with full worked answers. Built to BS 7671:2018, Uptime Institute Tier III.</p>
+    <p><a class="button" href="https://ohmetry.gumroad.com/l/cnkbrck" target="_blank" rel="noopener">Get it on Gumroad — $97</a> <a href="/shop/">Full details →</a></p>
+  </div>
+
   {toolkitReady ? (
     <>
       <h2>Get the toolkit</h2>
@@ -50,4 +63,9 @@ import { site, toolkitReady } from '../../data/site';
   .optin { display:flex; gap:12px; align-items:flex-end; flex-wrap:wrap }
   .optin label { flex:1 1 240px }
   code { background:var(--card); padding:1px 5px; border-radius:4px }
+  .product { border:1px solid var(--line); background:var(--card); border-radius:10px; padding:16px 20px; margin:16px 0 }
+  .product-header { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap; margin-bottom:8px }
+  .product-header h3 { margin:.2em 0 0; line-height:1.2 }
+  .code { font-size:.8rem; color:var(--muted); font-family:ui-monospace,monospace; background:var(--bg); border:1px solid var(--line); border-radius:4px; padding:2px 6px }
+  .price { font-size:1.3rem; font-weight:700; color:var(--accent); white-space:nowrap; padding-top:4px }
 </style>
