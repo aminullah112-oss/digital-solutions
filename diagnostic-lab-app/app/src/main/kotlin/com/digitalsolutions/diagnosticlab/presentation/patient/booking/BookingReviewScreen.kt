@@ -90,6 +90,12 @@ fun BookingReviewScreen(
                     Text("Total", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                     Text("₹${"%.0f".format(state.totalAmount)}", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                 }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Home sample collection is included in the test price. There is no separate collection charge.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
             Spacer(Modifier.height(12.dp))
             SectionCard("Schedule") {
