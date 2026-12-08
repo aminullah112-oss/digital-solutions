@@ -1,0 +1,66 @@
+---
+import Base from '../../layouts/Base.astro';
+---
+<Base
+  title="Shop | Ohmetry"
+  description="Fully worked electrical engineering design project kits in Excel — calculations, schedules, commissioning checklists, and exercises."
+  breadcrumbs={[{ name: 'Shop', href: '/shop/' }]}
+>
+  <h1>Engineering Design Kits</h1>
+  <p>Fully worked electrical design projects in Excel — not templates with blanks, but complete worked examples you can read cell by cell, adapt and keep.</p>
+
+  <div class="product">
+    <div class="product-header">
+      <div>
+        <span class="code">MDC-AI-001</span>
+        <h2>AI Data Centre Electrical Design Kit</h2>
+      </div>
+      <div class="price">$97</div>
+    </div>
+
+    <p>A complete worked electrical design project for a 300-rack AI data centre — 33kV supply to rack PDUs. Six Excel workbooks covering load calculations, cable sizing, fault current analysis, protection settings, commissioning checklists, and exam-style exercises with full worked answers. Built to BS 7671:2018, IEC 60909, Uptime Institute Tier III.</p>
+
+    <ul class="spec">
+      <li>300 racks × 15 kW = 4,500 kW IT load</li>
+      <li>2N architecture — Bus A and Bus B, each independently rated 100%</li>
+      <li>33kV DNO supply via Ring Main Unit</li>
+      <li>2× 2500 kVA transformers, Dyn11, 5.5%Z</li>
+      <li>4× 500 kW UPS (10-min battery), 2× 2500 kVA diesel gen sets (N+1)</li>
+      <li>Uptime Institute Tier III · PUE 1.21</li>
+    </ul>
+
+    <div class="workbooks">
+      <strong>6 workbooks included</strong>
+      <ol>
+        <li><strong>Calculation Workbook</strong> — 13 sheets: transformer sizing, cable sizing and derating (BS 7671), fault current analysis (IEC 60909), voltage drop, UPS battery capacity, earth electrode design, load schedule and PUE. Includes a full single line diagram from 33kV RMU to rack PDUs.</li>
+        <li><strong>Engineering Schedule Pack</strong> — drawing register (28 drawings), cable schedule (35 cables), equipment schedule (32 items), protection relay settings (16 OCPDs/relays), load schedule.</li>
+        <li><strong>Approvals and Project Control Pack</strong> — design gateway (4-stage), procurement log (24 items), submittal register (22 items), RFI log (12 RFIs), change log (8 change orders), risk register (15 risks).</li>
+        <li><strong>Commissioning and Handover Pack</strong> — ITP with 39 activities and Hold/Witness points, 30 pre-energisation checks, 39-step commissioning sequence, test result templates, defect list, 29-item handover checklist.</li>
+        <li><strong>Exercise and Answer Key</strong> — 45 exam-style questions across Foundation, Application and Synthesis levels. Full worked answers and mark scheme, mapped to each calculation sheet.</li>
+        <li><strong>README and Listing Pack</strong> — project overview, file index, usage guide, 12 referenced standards, and study/training notes.</li>
+      </ol>
+    </div>
+
+    <p class="standards"><strong>Standards:</strong> BS 7671:2018 · IEC 60909 · BS 7430 · BS 7870 · BS 5467 · BS 5514 · IEC 62040-3 · IEC 62271-200 · IEC 60255 · TIA-942 · Uptime Institute Tier III</p>
+
+    <p class="meta">Compatible with Excel 2016+ and LibreOffice 7.0+. No macros. Delivered as a ZIP containing all 6 .xlsx workbooks and README.txt.</p>
+
+    <a class="button" href="https://ohmetry.gumroad.com/l/cnkbrck" target="_blank" rel="noopener">Get it on Gumroad — $97</a>
+  </div>
+</Base>
+
+<style>
+  .product { border:1px solid var(--line); background:var(--card); border-radius:10px; padding:20px 24px; margin:24px 0 }
+  .product-header { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; flex-wrap:wrap; margin-bottom:12px }
+  .code { font-size:.8rem; color:var(--muted); font-family:ui-monospace,monospace; background:var(--bg); border:1px solid var(--line); border-radius:4px; padding:2px 6px }
+  .product-header h2 { margin:.3em 0 0; line-height:1.2 }
+  .price { font-size:1.5rem; font-weight:700; color:var(--accent); white-space:nowrap; padding-top:4px }
+  .spec { margin:.6em 0 1em; padding-left:1.3em }
+  .spec li { margin:.3em 0 }
+  .workbooks { background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:12px 16px; margin:16px 0 }
+  .workbooks ol { margin:.5em 0 0; padding-left:1.3em }
+  .workbooks li { margin:.5em 0; font-size:.95rem; line-height:1.5 }
+  .standards { font-size:.9rem; color:var(--muted); margin:12px 0 8px }
+  .button { display:inline-block; margin-top:16px; padding:11px 22px; background:var(--accent); color:#fff; text-decoration:none; border-radius:6px; font-weight:600 }
+  .button:hover { opacity:.88 }
+</style>
