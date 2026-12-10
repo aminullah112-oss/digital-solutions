@@ -96,6 +96,36 @@ python3 backend/server.py                # http://127.0.0.1:8787
 Put the URL (and token) in Settings → Backend. Optional: `AUTOMATION_WEBHOOK`, `ARR_ALLOWED_ORIGINS`, `HOST`, `PORT`.
 An `https://` CRM page cannot call a plain `http://` backend (mixed content); run both locally or put the backend behind HTTPS.
 
+### B2B research agent (optional: email / LinkedIn prospects)
+
+For companies you contact by email or LinkedIn rather than WhatsApp (first target: GCC data-centre / MEP contractors).
+Add a lead with **Type: B2B company**, giving name + website and, if known, the contact, role, LinkedIn URL and region. Then open it and tap
+**🔎 Research & draft**. The backend runs two Claude calls:
+
+1. **Research** (`claude-haiku-5-5`): web search (max 4 per lead) plus your own website audit, giving notes with source URLs.
+2. **Write** (`claude-sonnet-5-5`, structured output): a brief (best-fit offer, confidence, sourced signals, buyer role, a
+   do-not-contact flag) and drafts: cold email (≤120 words, with an opt-out line), LinkedIn connection note (≤300 chars) and a follow-up.
+
+**Nothing is sent.** You copy each draft, send it yourself, then tap **✓ I sent…**, which logs it and schedules the follow-up (5 days).
+
+```bash
+pip install -r backend/requirements.txt
+ant auth login        # or: export ANTHROPIC_API_KEY=sk-ant-...
+python3 backend/server.py
+```
+
+| Variable | Default | |
+|---|---|---|
+| `ARR_AGENT_MONTHLY_BUDGET` | `10` | USD. Research is refused (HTTP 402) once this month's spend reaches it. Spend is kept in `backend/.agent_spend.json` (gitignored); failed runs count too. |
+| `ARR_AGENT_MAX_SEARCHES` | `4` | Web searches per lead. At the default models, searches are most of the cost. |
+| `ARR_RESEARCH_MODEL` / `ARR_WRITER_MODEL` | `claude-haiku-5-5` / `claude-sonnet-5-5` | Swap the writer to `claude-opus-5-5` for fewer, better drafts. |
+| `ARR_AGENT_SEARCH_PRICE` | `0.01` | USD per search used in the cost estimate. Check current pricing. |
+
+Expected cost is about $0.05–0.10 per lead (estimate; the card shows the real figure for each run, and the month's total).
+Offers live in `DEFAULT_OFFERS` in `backend/agent.py`; edit them to match what you actually sell.
+The writer request uses server-side refusal fallbacks (`fallbacks: "default"`), so a policy decline re-runs on another model instead of failing.
+The audit tool only checks the lead's own website (it takes no URL from the model), and web page text is treated as data, not instructions.
+
 ### Cloud sync (optional)
 
 Run `supabase/schema.sql`, create your user in Supabase Auth, **disable public sign-ups**, then sign in from Settings.
@@ -108,7 +138,7 @@ Automatic if the old app ran at the same address (V8 key). Otherwise Discover �
 ## Tests
 
 ```bash
-python3 -m unittest tests.test_server
+python3 -m unittest discover -s tests -p 'test_*.py'   # backend + agent (fake Claude client, no spend)
 NODE_PATH=$(npm root -g) node tests/ui.test.js     # needs playwright + chromium
 ```
 
@@ -117,5 +147,7 @@ NODE_PATH=$(npm root -g) node tests/ui.test.js     # needs playwright + chromium
 - Local mode = browser storage. Clearing site data erases it; use Settings → Download backup weekly.
 - Supabase sync is tested against a mocked REST API, not a live project.
 - No official WhatsApp Business API: sending is manual by design, so it's bounded by how fast you tap. Keep cold volume to ~20–30 new chats/day per number.
+- The B2B agent is tested with a fake Claude client. Before relying on it, run it on ~5 real leads and read every draft: check the cost per lead and that each signal's source actually says what the brief claims.
+- B2B leads use the same score as local ones, which is tuned for WhatsApp businesses; ignore the score for B2B.
 - Stage probabilities in the weighted pipeline are guesses until you have 20+ closed deals.
 - Website audit is heuristic HTML inspection, good for a hook, not a client deliverable.

@@ -71,6 +71,18 @@ class ServerTests(unittest.TestCase):
         with mock.patch.object(server, "GOOGLE_KEY", ""):
             self.assertEqual(call(self.port, "/api/discover", {"type": "x"})[0], 503)
 
+    def test_research_endpoint(self):
+        with mock.patch.object(server.agent, "run", return_value={"summary": "ok"}) as run:
+            code, body, _ = call(self.port, "/api/research", {"lead": {"name": "Acme"}})
+        self.assertEqual((code, body["research"]["summary"]), (200, "ok"))
+        self.assertIs(run.call_args[0][1], server.audit)  # the agent gets the SSRF-guarded audit
+        with mock.patch.object(server.agent, "run", side_effect=server.agent.AgentError("budget", 402)):
+            self.assertEqual(call(self.port, "/api/research", {"lead": {"name": "Acme"}})[0], 402)
+        with mock.patch.object(server.agent, "run", side_effect=TypeError("Could not resolve authentication method. Expected one of api_key")):
+            self.assertEqual(call(self.port, "/api/research", {"lead": {"name": "Acme"}})[0], 503)
+        with mock.patch.object(server, "API_TOKEN", "s3cret"):
+            self.assertEqual(call(self.port, "/api/research", {"lead": {"name": "Acme"}})[0], 401)
+
     def test_bad_json(self):
         req = urllib.request.Request(f"http://127.0.0.1:{self.port}/api/audit", data=b"{nope", method="POST")
         with self.assertRaises(urllib.error.HTTPError) as cm:

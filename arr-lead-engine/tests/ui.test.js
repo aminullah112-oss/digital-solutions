@@ -406,6 +406,34 @@ const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m); } else console
   ok(sync.n1.join() === 'Local One,Remote One' && sync.r1.pulled === 1 && sync.r1.pushed >= 1, 'sync pulls remote + pushes local: ' + JSON.stringify(sync.r1));
   ok(sync.r2.pushed === 0, 'second sync pushes nothing new');
 
+  // B2B: add via form, research with a mocked backend, confirm a sent email
+  const b2b = await page.evaluate(async () => {
+    A.add(); $('#n_kind').value = 'b2b'; $('#n_kind').dispatchEvent(new Event('change'));
+    const shown = getComputedStyle(document.querySelector('.b2bonly')).display !== 'none';
+    $('#n_name').value = 'Gulf MEP LLC'; $('#n_web').value = 'gulfmep.example'; $('#n_email').value = 'info@gulfmep.example';
+    $('#n_contact').value = 'Sara'; $('#n_role').value = 'Electrical Design Lead'; $('#n_region').value = 'UAE';
+    A.saveNew();
+    const l = L().find(x => x.name === 'Gulf MEP LLC');
+    const inQueue = buildQueue().fresh.some(x => x.id === l.id);
+    let sentBody; S.backend = 'http://x'; const f = window.fetch;
+    window.fetch = async (u, o) => { sentBody = { url: u, ...JSON.parse(o.body) }; return new Response(JSON.stringify({ research: {
+      summary: 'MEP contractor <b>x</b>', signals: [{ fact: 'Won DC fit-out', source_url: 'https://n.example/a' }, { fact: 'bad link', source_url: 'javascript:alert(1)' }],
+      buyer_role: 'Electrical lead', recommended_offer: 'design_kit', offer_reason: 'DC work', confidence: 'medium', do_not_contact: false, do_not_contact_reason: '',
+      email_subject: 'Your data hall', email_body: 'Hi Sara, ...', linkedin_note: 'Hi Sara', follow_up_email: 'One more thing', open_questions: ['Confirm contact'],
+      sources: [{ url: 'https://n.example/a', title: 'News' }], notes: 'COMPANY ...', warnings: [], cost: { usd: 0.051, searches: 3 }, monthSpend: 0.4, monthBudget: 10, models: {}, at: '' } }), { status: 200 }); };
+    A.open(l.id); await A.research(l.id); window.fetch = f; S.backend = '';
+    const card = $('#mbox').innerHTML;
+    const r = { shown, inQueue, url: sentBody.url, sentLead: sentBody.lead, sender: sentBody.sender, offerShown: card.includes('AI Data Centre Design Kit'),
+      escaped: !card.includes('<b>x</b>'), noJsLink: !card.includes('javascript:'), draft: $('#rs_body').value, action1: byId(l.id).nextAction };
+    A.sentB2B(l.id, 'Email', 'ai_email', 'rs_body');
+    const after = byId(l.id);
+    return { ...r, status: after.status, next: after.nextAction, logged: after.activities.filter(a => a.type === 'Message Sent').map(a => a.channel + ':' + a.text.split('\n')[0]) };
+  });
+  ok(b2b.shown && b2b.inQueue, 'B2B add form shows extra fields; B2B lead without phone reaches Today');
+  ok(b2b.url === 'http://x/api/research' && b2b.sentLead.contact === 'Sara' && b2b.sentLead.region === 'UAE' && b2b.sender.name, 'research request carries lead + sender');
+  ok(b2b.offerShown && b2b.escaped && b2b.noJsLink && b2b.draft === 'Hi Sara, ...' && b2b.action1 === 'Review drafts and send', 'research card renders safely: ' + JSON.stringify(b2b));
+  ok(b2b.status === 'Contacted' && b2b.next === 'Send follow-up email' && b2b.logged.join() === 'Email:Your data hall', 'confirming a sent email logs it and schedules follow-up');
+
   // mobile viewport renders bottom nav
   const p4 = await (await browser.newContext({ viewport: { width: 390, height: 800 } })).newPage(); await p4.goto(URL);
   ok(await p4.locator('.mobilenav').isVisible() && !(await p4.locator('.side').isVisible()), 'mobile layout: bottom nav');

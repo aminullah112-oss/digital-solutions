@@ -16,3 +16,6 @@ sheetmetal-pipeline/output/
 # Python bytecode cache
 __pycache__/
 *.pyc
+
+# ARR Lead Engine agent spend ledger (local only)
+arr-lead-engine/backend/.agent_spend.json

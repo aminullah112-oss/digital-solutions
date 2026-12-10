@@ -5,6 +5,7 @@ Endpoints (all POST except /health):
   /api/discover  Google Places text search, paginated, de-duplicated
   /api/audit     lightweight website audit (SSRF-guarded)
   /api/webhook   forwards an event to AUTOMATION_WEBHOOK (n8n / Zapier / Make)
+  /api/research  B2B research + outreach drafts via Claude (see agent.py). Drafts only; never sends.
 
 Environment:
   GOOGLE_PLACES_API_KEY   required for /api/discover
@@ -14,6 +15,7 @@ Environment:
   ARR_ALLOWED_ORIGINS     comma-separated CORS allowlist. Default: localhost
                           and file:// pages (Origin "null").
   HOST (127.0.0.1), PORT (8787)
+  ANTHROPIC_API_KEY       for /api/research (or an `ant auth login` profile); other ARR_AGENT_* vars in agent.py
 """
 import ipaddress
 import json
@@ -25,6 +27,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import agent
 
 PORT = int(os.getenv("PORT", "8787"))
 HOST = os.getenv("HOST", "127.0.0.1")
@@ -187,6 +191,29 @@ def audit(url):
     }
 
 
+# ----------------------------------------------------------------- research
+def run_research(body):
+    try:
+        import anthropic
+    except ImportError:
+        raise ApiError("The anthropic package is not installed: pip install -r requirements.txt", 503)
+    try:
+        return agent.run(body, audit)
+    except agent.AgentError as exc:
+        raise ApiError(str(exc), exc.status)
+    except (anthropic.AuthenticationError, anthropic.PermissionDeniedError):
+        raise ApiError("Claude API credentials missing or invalid. Set ANTHROPIC_API_KEY (or run `ant auth login`) and restart.", 503)
+    except anthropic.RateLimitError:
+        raise ApiError("Claude API rate limit hit. Wait a minute and retry.", 429)
+    except (anthropic.APIStatusError, anthropic.APIConnectionError) as exc:
+        print("research upstream error:", type(exc).__name__, str(exc)[:300], file=sys.stderr)
+        raise ApiError(f"Claude API error ({type(exc).__name__}). See the server log.", 502)
+    except TypeError as exc:  # no credentials at all: the SDK refuses to build the client
+        if "api_key" in str(exc) or "auth" in str(exc).lower():
+            raise ApiError("No Claude API credentials. Set ANTHROPIC_API_KEY (or run `ant auth login`) and restart.", 503)
+        raise
+
+
 # ------------------------------------------------------------------- server
 def cors_origin(origin):
     if not origin:
@@ -223,7 +250,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path == "/health":
-            return self._send({"status": "ok", "placesConfigured": bool(GOOGLE_KEY), "authRequired": bool(API_TOKEN)})
+            return self._send({"status": "ok", "placesConfigured": bool(GOOGLE_KEY), "authRequired": bool(API_TOKEN),
+                               "agent": {"monthSpend": round(agent.month_spend(), 4), "monthBudget": agent.MONTHLY_BUDGET,
+                                         "models": [agent.RESEARCH_MODEL, agent.WRITER_MODEL]}})
         self._send({"error": "not found"}, 404)
 
     def do_POST(self):
@@ -238,6 +267,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send({"leads": discover(body)})
             if self.path == "/api/audit":
                 return self._send({"audit": audit(body.get("website", ""))})
+            if self.path == "/api/research":
+                return self._send({"research": run_research(body)})
             if self.path == "/api/webhook":
                 if WEBHOOK:
                     post_json(WEBHOOK, body, {"X-ARR-Event": str(body.get("type", "event"))[:64]})
