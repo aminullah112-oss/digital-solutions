@@ -1,0 +1,6 @@
+# GitHub Pages (Jekyll) settings. The Astro sources in ohmetry/ start with "---" code blocks that
+# Jekyll reads as YAML and fails on, which stopped every deployment from 2026-12-08.
+exclude:
+  - ohmetry/
+  - node_modules/
+  - vendor/
