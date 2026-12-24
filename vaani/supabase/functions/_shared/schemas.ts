@@ -122,4 +122,6 @@ export interface SalonContext {
   /** Person the assistant speaks for (e.g. the owner). Null = default VAANI persona. */
   assistant_owner_name_en?: string | null;
   assistant_owner_name_ta?: string | null;
+  /** TTS voice for spoken replies (operator-set; see migration 20261224000009). */
+  tts_voice_id?: string | null;
 }

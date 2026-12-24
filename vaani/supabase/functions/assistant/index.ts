@@ -16,18 +16,22 @@ const VOICE_NOTICE_VERSION = "voice-2026-12";
 // Caps model spend if a booking link is abused: new website conversations per salon per window.
 const MAX_NEW_CONVERSATIONS = Number(env("WEB_CONVERSATION_LIMIT") ?? 120);
 const NEW_CONVERSATION_WINDOW_MIN = 10;
+/** A reloaded page may pick its chat back up within this window of the last message. */
+const RESUME_WINDOW_HOURS = 24;
+const RESUME_MAX_MESSAGES = 200;
 
 const db = serviceClient();
 const speech = speechFromEnv(env);
 const llm = llmFromEnv();
 
-async function conversationFor(token: string | null) {
+async function conversationFor(token: string | null, opts: { readOnly?: boolean } = {}) {
   if (!token || token.length < 20) throw new HttpError(401, "INVALID_SESSION");
-  const { data, error } = await db.from("conversations").select("id,salon_id,language,mode,inbound_count,closed_at,channel")
+  const { data, error } = await db.from("conversations").select("id,salon_id,language,mode,inbound_count,closed_at,channel,last_message_at")
     .eq("session_token_hash", await sha256Hex(token)).maybeSingle();
   if (error) throw error;
   if (!data || data.closed_at) throw new HttpError(401, "INVALID_SESSION");
-  if (data.inbound_count >= MAX_MESSAGES_PER_CONVERSATION) throw new HttpError(429, "CONVERSATION_LIMIT");
+  // Reading back a conversation at its message limit is fine; only new messages are refused.
+  if (!opts.readOnly && data.inbound_count >= MAX_MESSAGES_PER_CONVERSATION) throw new HttpError(429, "CONVERSATION_LIMIT");
   return data;
 }
 
@@ -109,7 +113,7 @@ async function voice(token: string | null, form: FormData) {
   let mime: string | null = null;
   if (speech.tts && form.get("speak") !== "false") {
     try {
-      const out = await speech.tts.synthesize(reply, r.language);
+      const out = await speech.tts.synthesize(reply, r.language, { voiceId: salon.tts_voice_id });
       audioB64 = btoa(Array.from(out.audio, (b) => String.fromCharCode(b)).join(""));
       mime = out.mime;
     } catch (e) {
@@ -117,6 +121,28 @@ async function voice(token: string | null, form: FormData) {
     }
   }
   return { transcript: tr.text, reply, language: r.language, mode: r.mode, actions: r.actions, audio: audioB64, audio_mime: mime };
+}
+
+/**
+ * Restores a web chat after a page reload. The token is the bearer for this one conversation only
+ * (the browser keeps it in localStorage); it returns nothing the customer has not already been shown.
+ */
+async function resume(token: string | null) {
+  const conv = await conversationFor(token, { readOnly: true });
+  if (conv.channel !== "WEB_CHAT" && conv.channel !== "WEB_VOICE") throw new HttpError(401, "INVALID_SESSION");
+  if (Date.now() - Date.parse(conv.last_message_at) > RESUME_WINDOW_HOURS * 3_600_000) throw new HttpError(410, "SESSION_EXPIRED");
+  const { data, error } = await db.from("conversation_messages").select("id,sender,content,modality,created_at")
+    .eq("conversation_id", conv.id).order("created_at", { ascending: false }).limit(RESUME_MAX_MESSAGES);
+  if (error) throw error;
+  const messages = (data ?? []).reverse();
+  const { data: req } = await db.from("appointment_requests").select("status")
+    .eq("conversation_id", conv.id).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  const cursor = messages.length ? messages[messages.length - 1].created_at : new Date(0).toISOString();
+  return {
+    conversation_id: conv.id, language: conv.language ?? "en", mode: conv.mode, request_status: req?.status ?? null,
+    voice_available: Boolean(speech.stt), cursor,
+    messages: messages.map((m) => ({ id: m.id, sender: m.sender, content: m.content, voice: m.modality === "VOICE", created_at: m.created_at })),
+  };
 }
 
 async function poll(token: string | null, body: any) {
@@ -146,6 +172,7 @@ Deno.serve(async (req) => {
     if (action === "start") return json(await start(body), 200, cors);
     if (action === "message") return json(await message(token, body), 200, cors);
     if (action === "poll") return json(await poll(token, body), 200, cors);
+    if (action === "resume") return json(await resume(token), 200, cors);
     return json({ error: "UNKNOWN_ACTION" }, 400, cors);
   } catch (e) {
     if (e instanceof HttpError) return json({ error: e.code }, e.status, cors);

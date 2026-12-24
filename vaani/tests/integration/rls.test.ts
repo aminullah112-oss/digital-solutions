@@ -55,6 +55,18 @@ describe("tenant isolation", () => {
     await as(service, "update public.salon_settings set assistant_owner_name_en = null, assistant_owner_name_ta = null where salon_id = $1", [a.salonId]);
   });
 
+  it("only the platform operator can attach a TTS voice (cloned voices need the owner's consent)", async () => {
+    await expect(as(user(a.owner.id), "update public.salons set tts_voice_id = 'AbCdEf0123456789XyZw' where id = $1", [a.salonId]))
+      .rejects.toThrow(/permission denied/);
+    await as(service, "update public.salons set tts_voice_id = 'AbCdEf0123456789XyZw' where id = $1", [a.salonId]);
+    const { rows } = await as(user(a.owner.id), "select tts_voice_id from public.salons where id = $1", [a.salonId]);
+    expect(rows[0].tts_voice_id).toBe("AbCdEf0123456789XyZw");
+    const pub = await as(anon, "select public.get_public_salon('salon-a') as s");
+    expect(JSON.stringify(pub.rows[0].s)).not.toContain("AbCdEf0123456789XyZw");
+    await expect(as(service, "update public.salons set tts_voice_id = '../x' where id = $1", [a.salonId])).rejects.toThrow(/check constraint/);
+    await as(service, "update public.salons set tts_voice_id = null where id = $1", [a.salonId]);
+  });
+
   it("anon cannot call workflow functions", async () => {
     const { rows } = await as(service, "select id from public.appointment_requests where salon_id = $1", [a.salonId]);
     await expect(as(anon, "select public.approve_request($1)", [rows[0].id])).rejects.toThrow(/permission denied/);

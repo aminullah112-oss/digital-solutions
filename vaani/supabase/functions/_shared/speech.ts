@@ -1,4 +1,5 @@
 import type { Lang } from "./schemas.ts";
+import { normaliseForSpeech } from "./speech-text.ts";
 
 /**
  * Speech provider abstraction. Swap providers with SPEECH_STT_PROVIDER / SPEECH_TTS_PROVIDER
@@ -9,10 +10,15 @@ import type { Lang } from "./schemas.ts";
  *    OpenAI TTS voices are English-centric and read Tamil with a foreign accent.
  *  - Sarvam (Saaras/Saarika STT, Bulbul TTS) is built for Indian languages incl. Tamil and
  *    code-mixed Tanglish. Recommended for production Tamil voice once verified with a real key.
+ *  - ElevenLabs (multilingual v2 TTS, Scribe STT) supports Tamil and voice cloning; a salon's
+ *    cloned voice is picked per call through `voiceId` (salon_settings.tts_voice_id).
  */
 export interface TranscriptionResult { text: string; language: Lang | null; provider: string }
 export interface SpeechToText { transcribe(audio: Blob, opts: { language?: Lang | null }): Promise<TranscriptionResult> }
-export interface TextToSpeech { synthesize(text: string, lang: Lang): Promise<{ audio: Uint8Array; mime: string; provider: string }> }
+export interface SynthesisOptions { voiceId?: string | null }
+export interface TextToSpeech {
+  synthesize(text: string, lang: Lang, opts?: SynthesisOptions): Promise<{ audio: Uint8Array; mime: string; provider: string }>;
+}
 
 const FETCH_TIMEOUT_MS = 30000;
 async function timedFetch(url: string, init: RequestInit) {
@@ -103,6 +109,60 @@ export function sarvamTts(apiKey: string, model = "bulbul:v2", speaker = "anushk
   };
 }
 
+// Built from ElevenLabs' public REST API; the docs host is unreachable from the build environment,
+// so verify with a real key before go-live (docs/HANDOVER.md, voice section).
+export const ELEVENLABS_API = "https://api.elevenlabs.io/v1";
+const VOICE_ID_RE = /^[A-Za-z0-9]{10,40}$/;
+
+export function elevenLabsTts(apiKey: string, defaultVoiceId?: string | null, model = "eleven_multilingual_v2"): TextToSpeech {
+  return {
+    async synthesize(text, _lang, opts) {
+      const voiceId = opts?.voiceId || defaultVoiceId;
+      if (!voiceId || !VOICE_ID_RE.test(voiceId)) throw new Error("elevenlabs tts: no valid voice id configured");
+      const res = await timedFetch(`${ELEVENLABS_API}/text-to-speech/${voiceId}?output_format=mp3_44100_128`, {
+        method: "POST",
+        headers: { "xi-api-key": apiKey, "Content-Type": "application/json", Accept: "audio/mpeg" },
+        // No language_code: multilingual v2 detects the language from the text, and not every
+        // model accepts the field.
+        body: JSON.stringify({
+          text, model_id: model,
+          voice_settings: { stability: 0.5, similarity_boost: 0.8, style: 0, use_speaker_boost: true },
+        }),
+      });
+      return { audio: new Uint8Array(await res.arrayBuffer()), mime: "audio/mpeg", provider: "elevenlabs" };
+    },
+  };
+}
+
+export function elevenLabsStt(apiKey: string, model = "scribe_v1"): SpeechToText {
+  return {
+    async transcribe(audio, { language }) {
+      const form = new FormData();
+      form.append("file", audio, "audio" + extFor(audio.type));
+      form.append("model_id", model);
+      if (language) form.append("language_code", language);
+      form.append("tag_audio_events", "false");
+      const res = await timedFetch(`${ELEVENLABS_API}/speech-to-text`, {
+        method: "POST", headers: { "xi-api-key": apiKey }, body: form,
+      });
+      const json = await res.json();
+      return { text: String(json.text ?? "").trim(), language: langFromCode(json.language_code) ?? language ?? null, provider: "elevenlabs" };
+    },
+  };
+}
+
+/** Every provider gets speech-ready text: Tamil numbers and times spelled out, markdown and emoji removed. */
+export function withSpeechText(tts: TextToSpeech): TextToSpeech {
+  return {
+    synthesize: async (text, lang, opts) => {
+      const spoken = normaliseForSpeech(text, lang).slice(0, MAX_TTS_CHARS);
+      if (!spoken) throw new Error("tts: nothing to say");
+      return tts.synthesize(spoken, lang, opts);
+    },
+  };
+}
+const MAX_TTS_CHARS = 2500; // a receptionist reply is a few sentences; also caps per-character billing
+
 function extFor(mime: string) {
   if (mime.includes("ogg")) return ".ogg";
   if (mime.includes("webm")) return ".webm";
@@ -112,12 +172,27 @@ function extFor(mime: string) {
   return ".ogg";
 }
 
+/**
+ * Picks providers from env. The named provider is used when its key is set; otherwise the first
+ * provider with a key, so a missing key degrades to another provider rather than to no voice.
+ */
 export function speechFromEnv(env: (k: string) => string | undefined): { stt: SpeechToText | null; tts: TextToSpeech | null } {
-  const sttP = env("SPEECH_STT_PROVIDER") ?? "openai";
-  const ttsP = env("SPEECH_TTS_PROVIDER") ?? "openai";
-  const oai = env("OPENAI_API_KEY");
-  const sarvam = env("SARVAM_API_KEY");
-  const stt = sttP === "sarvam" && sarvam ? sarvamStt(sarvam, env("SARVAM_STT_MODEL")) : oai ? openAiStt(oai, env("OPENAI_STT_MODEL")) : null;
-  const tts = ttsP === "sarvam" && sarvam ? sarvamTts(sarvam, env("SARVAM_TTS_MODEL"), env("SARVAM_TTS_SPEAKER")) : oai ? openAiTts(oai, env("OPENAI_TTS_MODEL"), env("OPENAI_TTS_VOICE")) : null;
-  return { stt, tts };
+  const v = (k: string) => env(k) || undefined; // empty strings count as unset
+  const oai = v("OPENAI_API_KEY"), sarvam = v("SARVAM_API_KEY"), el = v("ELEVENLABS_API_KEY");
+  const sttMake: Record<string, (() => SpeechToText) | null> = {
+    elevenlabs: el ? () => elevenLabsStt(el, v("ELEVENLABS_STT_MODEL")) : null,
+    sarvam: sarvam ? () => sarvamStt(sarvam, v("SARVAM_STT_MODEL")) : null,
+    openai: oai ? () => openAiStt(oai, v("OPENAI_STT_MODEL")) : null,
+  };
+  const ttsMake: Record<string, (() => TextToSpeech) | null> = {
+    // ElevenLabs TTS without any voice id would fail every call, so it only counts when the key is set;
+    // a per-salon voice id can still arrive at call time.
+    elevenlabs: el ? () => elevenLabsTts(el, v("ELEVENLABS_VOICE_ID"), v("ELEVENLABS_TTS_MODEL")) : null,
+    sarvam: sarvam ? () => sarvamTts(sarvam, v("SARVAM_TTS_MODEL"), v("SARVAM_TTS_SPEAKER")) : null,
+    openai: oai ? () => openAiTts(oai, v("OPENAI_TTS_MODEL"), v("OPENAI_TTS_VOICE")) : null,
+  };
+  const pick = <T,>(table: Record<string, (() => T) | null>, want: string | undefined) =>
+    (want && table[want]?.()) || Object.values(table).find(Boolean)?.() || null;
+  const tts = pick(ttsMake, v("SPEECH_TTS_PROVIDER"));
+  return { stt: pick(sttMake, v("SPEECH_STT_PROVIDER")), tts: tts ? withSpeechText(tts) : null };
 }

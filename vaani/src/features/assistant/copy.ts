@@ -28,7 +28,8 @@ export const COPY: Record<Lang, Record<string, string>> = {
     requestClosed: "இந்தக் கோரிக்கை மூடப்பட்டது",
     human: "salon குழுவுடன் இணைக்கப்பட்டுள்ளீர்கள்",
     privacy: "இந்த உரையாடல் உங்கள் முன்பதிவைக் கையாள மட்டுமே பயன்படுத்தப்படும்.",
-    limit: "இந்த உரையாடலின் வரம்பை அடைந்துவிட்டீர்கள். பக்கத்தை புதுப்பிக்கவும்.",
+    limit: "இந்த உரையாடலின் வரம்பை அடைந்துவிட்டீர்கள். புதிய உரையாடலைத் தொடங்குங்கள்.",
+    newChat: "புதிய உரையாடல்",
   },
   en: {
     chooseLanguage: "Choose your language",
@@ -57,7 +58,8 @@ export const COPY: Record<Lang, Record<string, string>> = {
     requestClosed: "This request is closed",
     human: "You're now chatting with the salon team",
     privacy: "This conversation is used only to handle your booking.",
-    limit: "This conversation has reached its limit. Please refresh the page.",
+    limit: "This chat has reached its limit. Please start a new chat.",
+    newChat: "New chat",
   },
 };
 

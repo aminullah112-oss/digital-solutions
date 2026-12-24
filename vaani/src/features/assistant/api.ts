@@ -36,6 +36,11 @@ export type RequestStatus = "PENDING_APPROVAL" | "APPROVED" | "REJECTED" | "NEED
 export interface TurnResponse { reply: string; language: Lang; mode: "AI" | "HUMAN"; actions: string[] }
 export const startConversation = (salon_slug: string, language: Lang) =>
   call<{ token: string; conversation_id: string; welcome: string; language: Lang; voice_available: boolean }>("start", { json: { salon_slug, language } });
+export interface ResumedChat {
+  conversation_id: string; language: Lang; mode: "AI" | "HUMAN"; request_status: RequestStatus | null; voice_available: boolean; cursor: string;
+  messages: { id: string; sender: "CUSTOMER" | "AI" | "STAFF" | "SYSTEM"; content: string; voice: boolean; created_at: string }[];
+}
+export const resumeConversation = (token: string) => call<ResumedChat>("resume", { token, json: {} });
 export const sendMessage = (token: string, text: string, language: Lang) => call<TurnResponse>("message", { token, json: { text, language } });
 export const pollMessages = (token: string, since: string) =>
   call<{ messages: { id: string; sender: string; content: string; created_at: string }[]; mode: string; request_status: RequestStatus | null; cursor: string }>("poll", { token, json: { since } });

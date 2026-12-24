@@ -43,7 +43,7 @@ export default function SettingsPage() {
     queryKey: ["settings", salon.salon_id],
     queryFn: async () => {
       const [s, st] = await Promise.all([
-        supabase.from("salons").select("name,slug,phone,address,timezone,whatsapp_phone_number_id").eq("id", salon.salon_id).single(),
+        supabase.from("salons").select("name,slug,phone,address,timezone,whatsapp_phone_number_id,tts_voice_id").eq("id", salon.salon_id).single(),
         supabase.from("salon_settings").select("*").eq("salon_id", salon.salon_id).single(),
       ]);
       if (s.error) throw s.error;
@@ -132,6 +132,10 @@ export default function SettingsPage() {
             <p className="text-sm text-muted" data-testid="persona-preview">
               Customers see: <span className="text-fg">"I'm {assistantLabel({ owner_name_en: form.watch("assistant_owner_name_en"), owner_name_ta: form.watch("assistant_owner_name_ta") }, "en")}."</span>{" "}
               The words "AI assistant" are always included, so customers know they are talking to an AI, even in a cloned voice.
+            </p>
+            <p className="text-sm text-muted" data-testid="voice-status">
+              Spoken replies: <span className="text-fg">{q.data!.salon.tts_voice_id ? "custom voice linked" : "standard voice"}</span>.
+              {" "}A cloned voice is linked by your platform administrator, only with the written consent of the person whose voice it is.
             </p>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" {...form.register("ai_enabled")} />Assistant answers customers automatically</label>
             <Field label="Extra instructions for this salon" hint="e.g. parking details, 'ask about hair length for colouring'. Customers never see this text." error={e.ai_instructions?.message}>

@@ -8,7 +8,7 @@ import { log } from "./http.ts";
 
 export async function loadSalonContext(db: SupabaseClient, salonId: string): Promise<SalonContext> {
   const [salon, services, hours, settings] = await Promise.all([
-    db.from("salons").select("id,name,timezone,currency,phone,address,is_active,deleted_at").eq("id", salonId).single(),
+    db.from("salons").select("id,name,timezone,currency,phone,address,is_active,deleted_at,tts_voice_id").eq("id", salonId).single(),
     db.from("services").select("id,name_en,name_ta,price,promo_price,promo_valid_until,duration_minutes,aliases")
       .eq("salon_id", salonId).eq("is_active", true).is("deleted_at", null).order("name_en"),
     db.from("salon_working_hours").select("weekday,opens_at,closes_at").eq("salon_id", salonId).order("weekday"),

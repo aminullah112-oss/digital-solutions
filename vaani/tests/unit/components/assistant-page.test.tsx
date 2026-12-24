@@ -11,6 +11,7 @@ const api = vi.hoisted(() => ({
   sendMessage: vi.fn(),
   pollMessages: vi.fn(),
   sendVoice: vi.fn(),
+  resumeConversation: vi.fn(),
 }));
 vi.mock("@/features/assistant/api", async (orig) => ({ ...(await orig<typeof import("@/features/assistant/api")>()), ...api }));
 
@@ -34,6 +35,7 @@ function renderPage() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  localStorage.clear();
   api.getPublicSalon.mockResolvedValue(SALON);
   api.pollMessages.mockResolvedValue({ messages: [], mode: "AI" });
   api.startConversation.mockResolvedValue({ token: "tok", conversation_id: "c1", welcome: "வணக்கம்! நான் வாணி.", language: "ta", voice_available: true });
@@ -130,5 +132,66 @@ describe("AssistantPage", () => {
     renderPage();
     await user.click(await screen.findByTestId("lang-en"));
     expect(await screen.findByRole("alert")).toHaveTextContent(COPY.en.error);
+  });
+
+  describe("chat survives a reload", () => {
+    const TOKEN = "t".repeat(43);
+    const resumed = {
+      conversation_id: "c1", language: "ta", mode: "AI", request_status: "PENDING_APPROVAL", voice_available: true, cursor: "2026-12-24T10:00:02Z",
+      messages: [
+        { id: "m1", sender: "AI", content: "வணக்கம்!", voice: false, created_at: "2026-12-24T10:00:00Z" },
+        { id: "m2", sender: "CUSTOMER", content: "நாளை தாடி trim", voice: true, created_at: "2026-12-24T10:00:01Z" },
+        { id: "m3", sender: "STAFF", content: "Karthik is free at 11", voice: false, created_at: "2026-12-24T10:00:02Z" },
+      ],
+    };
+
+    it("saves the session when a chat starts", async () => {
+      const user = userEvent.setup();
+      renderPage();
+      await user.click(await screen.findByTestId("lang-ta"));
+      await screen.findByTestId("chat-log");
+      expect(JSON.parse(localStorage.getItem("salon-chat:glow")!)).toMatchObject({ token: "tok", lang: "ta" });
+    });
+
+    it("restores history, language and request status instead of showing the language picker", async () => {
+      localStorage.setItem("salon-chat:glow", JSON.stringify({ token: TOKEN, lang: "ta", savedAt: Date.now() }));
+      api.resumeConversation.mockResolvedValue(resumed);
+      renderPage();
+      const log = await screen.findByTestId("chat-log");
+      expect(api.resumeConversation).toHaveBeenCalledWith(TOKEN);
+      expect(api.startConversation).not.toHaveBeenCalled();
+      expect(within(log).getByText("நாளை தாடி trim")).toBeInTheDocument();
+      expect(within(log).getByTestId("msg-staff")).toHaveTextContent("Karthik is free at 11");
+      expect(screen.getByTestId("request-card")).toHaveAttribute("data-status", "PENDING_APPROVAL");
+      expect(screen.queryByTestId("lang-ta")).not.toBeInTheDocument();
+    });
+
+    it("forgets an expired session and shows the language picker", async () => {
+      const { AssistantError } = await import("@/features/assistant/api");
+      localStorage.setItem("salon-chat:glow", JSON.stringify({ token: TOKEN, lang: "en", savedAt: Date.now() }));
+      api.resumeConversation.mockRejectedValue(new AssistantError("SESSION_EXPIRED", 410));
+      renderPage();
+      expect(await screen.findByTestId("lang-ta")).toBeInTheDocument();
+      expect(localStorage.getItem("salon-chat:glow")).toBeNull();
+    });
+
+    it("keeps the session through a network error so the next reload can retry", async () => {
+      const { AssistantError } = await import("@/features/assistant/api");
+      localStorage.setItem("salon-chat:glow", JSON.stringify({ token: TOKEN, lang: "en", savedAt: Date.now() }));
+      api.resumeConversation.mockRejectedValue(new AssistantError("NETWORK", 0));
+      renderPage();
+      expect(await screen.findByTestId("lang-ta")).toBeInTheDocument();
+      expect(localStorage.getItem("salon-chat:glow")).not.toBeNull();
+    });
+
+    it("New chat clears the saved session and returns to the language picker", async () => {
+      const user = userEvent.setup();
+      localStorage.setItem("salon-chat:glow", JSON.stringify({ token: TOKEN, lang: "ta", savedAt: Date.now() }));
+      api.resumeConversation.mockResolvedValue(resumed);
+      renderPage();
+      await user.click(await screen.findByTestId("new-chat"));
+      expect(await screen.findByTestId("lang-ta")).toBeInTheDocument();
+      expect(localStorage.getItem("salon-chat:glow")).toBeNull();
+    });
   });
 });

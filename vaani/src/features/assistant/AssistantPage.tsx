@@ -1,13 +1,14 @@
 import * as React from "react";
 import { useParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarCheck, CalendarClock, CalendarX, Loader2, Mic, MicOff, Send, Square, Volume2, VolumeX, UserRound } from "lucide-react";
+import { CalendarCheck, CalendarClock, CalendarX, Loader2, Mic, MicOff, RotateCcw, Send, Square, Volume2, VolumeX, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { EmptyState, Skeleton } from "@/components/ui/feedback";
 import { cn } from "@/lib/utils";
 import type { Lang } from "@/types/db";
-import { AssistantError, getPublicSalon, pollMessages, type RequestStatus, sendMessage, sendVoice, startConversation } from "./api";
+import { AssistantError, getPublicSalon, pollMessages, type RequestStatus, resumeConversation, sendMessage, sendVoice, startConversation } from "./api";
+import { clearChat, loadChat, saveChat } from "./chat-session";
 import { assistantLabel, COPY, speakingLabel } from "./copy";
 import { useRecorder } from "./use-recorder";
 
@@ -29,6 +30,8 @@ export default function AssistantPage() {
   const [requestSent, setRequestSent] = React.useState(false);
   const [requestStatus, setRequestStatus] = React.useState<RequestStatus>("PENDING_APPROVAL");
   const [humanMode, setHumanMode] = React.useState(false);
+  // True while a chat saved before a reload is being fetched back; avoids flashing the language picker.
+  const [resuming, setResuming] = React.useState(() => Boolean(slug && loadChat(slug)));
   const audioRef = React.useRef<HTMLAudioElement | null>(null);
   // Server-side cursor: starts at the epoch and only advances to stored message timestamps.
   const lastPoll = React.useRef(new Date(0).toISOString());
@@ -45,9 +48,42 @@ export default function AssistantPage() {
       const s = await startConversation(slug, l);
       setSession({ token: s.token, voice: s.voice_available });
       setMessages([{ id: "welcome", from: "assistant", text: s.welcome }]);
+      saveChat(slug, s.token, l);
     } catch {
       setError(COPY[l].error);
     }
+  }
+
+  // Pick up the chat this browser had open, so a reload doesn't lose the booking conversation.
+  React.useEffect(() => {
+    const saved = loadChat(slug);
+    if (!saved) { setResuming(false); return; }
+    let cancelled = false;
+    resumeConversation(saved.token).then((r) => {
+      if (cancelled) return;
+      const from = { CUSTOMER: "customer", AI: "assistant", STAFF: "staff", SYSTEM: "staff" } as const;
+      setMessages(r.messages.map((m) => ({ id: m.id, from: from[m.sender], text: m.content, voice: m.voice })));
+      lastPoll.current = r.cursor;
+      setLang(r.language);
+      setHumanMode(r.mode === "HUMAN");
+      if (r.request_status) { setRequestStatus(r.request_status); setRequestSent(true); }
+      setSession({ token: saved.token, voice: r.voice_available });
+      saveChat(slug, saved.token, r.language); // refresh the local expiry
+    }).catch((e) => {
+      if (cancelled) return;
+      // Expired or unknown token: forget it. Network trouble: keep it for the next reload.
+      if (e instanceof AssistantError && (e.status === 401 || e.status === 410)) clearChat(slug);
+    }).finally(() => { if (!cancelled) setResuming(false); });
+    return () => { cancelled = true; };
+  }, [slug]);
+
+  function newChat() {
+    stopSpeaking();
+    if (recorder.recording) void recorder.stop();
+    clearChat(slug);
+    setSession(null); setLang(null); setMessages([]); setError(null); setInput("");
+    setRequestSent(false); setRequestStatus("PENDING_APPROVAL"); setHumanMode(false); setStatus("idle");
+    lastPoll.current = new Date(0).toISOString();
   }
 
   // Staff replies and approval notifications arrive asynchronously.
@@ -140,7 +176,7 @@ export default function AssistantPage() {
     }
   }
 
-  if (salonQ.isLoading) return <div className="mx-auto max-w-2xl p-6"><Skeleton className="h-[80vh]" /></div>;
+  if (salonQ.isLoading || resuming) return <div className="mx-auto max-w-2xl p-6"><Skeleton className="h-[80vh]" /></div>;
   if (salonQ.error || !salonQ.data) {
     return <div className="mx-auto max-w-lg p-6"><EmptyState title="Salon not found" body="Check the link you were given." /></div>;
   }
@@ -173,6 +209,7 @@ export default function AssistantPage() {
           <p className="text-xs text-muted">{assistantLabel(salon.assistant, lang)} · {lang === "ta" ? "தமிழ்" : "English"}</p>
         </div>
         <div className="flex items-center gap-1">
+          <Button variant="ghost" size="icon" onClick={newChat} aria-label={t.newChat} title={t.newChat} data-testid="new-chat"><RotateCcw /></Button>
           <Button variant="ghost" size="sm" onClick={() => setLang(lang === "ta" ? "en" : "ta")} aria-label="Switch language">{lang === "ta" ? "EN" : "தமிழ்"}</Button>
           {voiceUsable && (
             <Button variant="ghost" size="icon" onClick={() => { setVoiceReplies((v) => !v); stopSpeaking(); }} aria-label={voiceReplies ? t.voiceOff : t.voiceOn}>
@@ -204,7 +241,11 @@ export default function AssistantPage() {
         {requestSent && <RequestCard status={requestStatus} t={t} />}
       </div>
 
-      {error && <p role="alert" className="px-4 pb-2 text-sm text-danger">{error}</p>}
+      {error && (
+        <p role="alert" className="px-4 pb-2 text-sm text-danger">
+          {error}{error === t.limit && <Button variant="link" size="sm" className="ml-1 h-auto p-0" onClick={newChat}>{t.newChat}</Button>}
+        </p>
+      )}
 
       <div className="border-t border-border p-3">
         {status === "listening" && <p className="mb-2 text-center text-sm text-accent">{t.listening}</p>}
