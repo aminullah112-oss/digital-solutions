@@ -9,7 +9,14 @@ import com.digitalsolutions.diagnosticlab.domain.model.AppLanguage
 import com.digitalsolutions.diagnosticlab.domain.model.Session
 import com.digitalsolutions.diagnosticlab.domain.model.UserRole
 import com.digitalsolutions.diagnosticlab.locale.LocaleHelper
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.messaging.FirebaseMessaging
+import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 private val Context.sessionStore by preferencesDataStore(name = "session_prefs")
@@ -54,7 +61,24 @@ class SessionManager(private val context: Context) {
         LocaleHelper.persist(context, tag)
     }
 
+    /**
+     * Signs out completely. Before this, only the local session was cleared: the Firebase account
+     * stayed signed in underneath, and this phone's push token stayed on the old user's record, so
+     * the next person to use the phone could still receive the previous user's booking alerts.
+     * The network steps are best effort and time-limited, so signing out still works offline.
+     */
     suspend fun signOut() {
+        val userId = session.first()?.userId
+        if (userId != null) {
+            runCatching {
+                withTimeoutOrNull(3_000) {
+                    FirebaseFirestore.getInstance().collection("users").document(userId)
+                        .update("fcmToken", FieldValue.delete()).await()
+                }
+            }
+        }
+        runCatching { withTimeoutOrNull(3_000) { FirebaseMessaging.getInstance().deleteToken().await() } }
+        runCatching { FirebaseAuth.getInstance().signOut() }
         context.sessionStore.edit { it.clear() }
     }
 }

@@ -26,6 +26,7 @@ import com.digitalsolutions.diagnosticlab.domain.model.Assignment
 import com.digitalsolutions.diagnosticlab.domain.model.AssignmentStatus
 import com.digitalsolutions.diagnosticlab.domain.model.Booking
 import com.digitalsolutions.diagnosticlab.domain.model.TrackingEvent
+import com.digitalsolutions.diagnosticlab.domain.model.BookingStatus
 import com.digitalsolutions.diagnosticlab.domain.util.BookingStatusMachine
 import com.digitalsolutions.diagnosticlab.presentation.components.AddressCard
 import com.digitalsolutions.diagnosticlab.presentation.patient.booking.AddressPickerScreen
@@ -113,9 +114,21 @@ fun BookingDetailScreen(bookingId: String, onChangeAddress: () -> Unit, onBack: 
                 SectionCard("Status") {
                     // BookingStatusMachine.timelineSteps() gives the canonical forward order used to
                     // compute how far along the visual timeline (spec section 29) should be filled in.
-                    val forwardSteps = BookingStatusMachine.timelineSteps()
-                    val currentIndex = forwardSteps.indexOf(booking.status).let { if (it < 0) forwardSteps.size else it }
-                    StatusTimeline(timelineLabels, currentIndex)
+                    // Cancelled and recollection bookings are not on the forward path (indexOf is -1),
+                    // which used to make every step show as done. Say what happened instead.
+                    when (booking.status) {
+                        BookingStatus.CANCELLED_BY_PATIENT ->
+                            Text("You cancelled this booking.", style = MaterialTheme.typography.bodyLarge)
+                        BookingStatus.CANCELLED_BY_LAB ->
+                            Text("The lab cancelled this booking. Please contact support or book again.", style = MaterialTheme.typography.bodyLarge)
+                        BookingStatus.REJECTED_RECOLLECTION_NEEDED ->
+                            Text("The lab could not use the sample. They will contact you to collect it again.", style = MaterialTheme.typography.bodyLarge)
+                        else -> {
+                            val forwardSteps = BookingStatusMachine.timelineSteps()
+                            val currentIndex = forwardSteps.indexOf(booking.status).let { if (it < 0) forwardSteps.size else it }
+                            StatusTimeline(timelineLabels, currentIndex)
+                        }
+                    }
                 }
                 Spacer(Modifier.height(12.dp))
                 detail?.assignment?.let { assignment ->
