@@ -17,6 +17,13 @@ on:
   push:
     tags:
       - "diagnostic-lab-v*"
+    # A second, deliberate trigger for when a tag cannot be pushed (phone, restricted proxy):
+    # changing the marker file below on the working branch starts one signed build. Ordinary
+    # commits do not touch it, so this does not fire on every push.
+    branches:
+      - "claude/diagnostic-lab-marketplace-app-**"
+    paths:
+      - "diagnostic-lab-app/RELEASE_BUILD"
 
 permissions:
   contents: read
