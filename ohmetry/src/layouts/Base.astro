@@ -47,6 +47,9 @@ const ld = {
       .print { margin-top:12px; font:inherit; padding:8px 14px; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--ink); cursor:pointer }
       footer { border-top:1px solid var(--line); margin-top:48px; padding-top:16px; padding-bottom:32px; font-size:.9rem; color:var(--muted) }
       footer a { display:inline-block; margin:0 12px 4px 0 }
+      .social { display:flex; gap:14px; align-items:center; margin-top:10px; }
+      .social a { display:inline-flex; margin:0; color:var(--muted); }
+      .social a:hover { color:var(--accent); }
       table { border-collapse:collapse; margin:12px 0 }
       th,td { border:1px solid var(--line); padding:6px 12px; text-align:left }
       .formula { background:var(--card); border-left:3px solid var(--accent); padding:8px 14px; font-family:ui-monospace,monospace }
@@ -70,6 +73,17 @@ const ld = {
     </main>
     <footer>
       <a href="/about/">About</a><a href="/methodology/">Methodology</a><a href="/disclaimer/">Disclaimer</a><a href="/privacy/">Privacy</a><a href="/shop/">Shop</a><a href="/toolkit/">Toolkit</a><a href="/contact/">Contact</a>
+      <div class="social">
+        <a href="https://www.instagram.com/ohmetry.official/" target="_blank" rel="noopener" aria-label="Ohmetry on Instagram">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg>
+        </a>
+        <a href="https://www.facebook.com/share/1NVDwqSyCn/" target="_blank" rel="noopener" aria-label="Ohmetry on Facebook">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/></svg>
+        </a>
+        <a href="https://youtube.com/@ohmetry.official" target="_blank" rel="noopener" aria-label="Ohmetry on YouTube">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M21.8 8s-.2-1.4-.8-2c-.8-.8-1.6-.8-2-.9C16.4 5 12 5 12 5s-4.4 0-7 .1c-.4.1-1.2.1-2 .9-.6.6-.8 2-.8 2S2 9.6 2 11.2v1.6c0 1.5.2 3.1.2 3.1s.2 1.4.8 2c.8.8 1.8.8 2.2.8C6.4 19 12 19 12 19s4.4 0 7-.2c.4-.1 1.2-.1 2-.9.6-.6.8-2 .8-2s.2-1.5.2-3.1v-1.5C22 9.6 21.8 8 21.8 8zM10 14.5v-5l5.5 2.5-5.5 2.5z"/></svg>
+        </a>
+      </div>
       <p>Results are for estimating and checking. Verify against the current code and a qualified engineer before design or installation.</p>
     </footer>
   </body>
